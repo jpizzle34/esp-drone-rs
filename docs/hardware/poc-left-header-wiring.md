@@ -12,7 +12,8 @@ This list is **only** the order of pins down the **board’s left header**. It i
     LEFT HEADER (top → bottom)
     ─────────────────────────
     EN
-    VP, VN, D34, D35     ← unused (input / ADC)
+    VP, VN, D35          ← unused (input / ADC)
+    D34  ── battery sense (1S divider)
     D32  ── M1  (motor 1 PWM)
     D33  ── M2  (motor 2 PWM)
     D25  ── M3  (motor 3 PWM)
@@ -38,6 +39,7 @@ All four motor wires leave the **same board header** (left). That has nothing to
 | **SDA** | 14 | D14 | MPU-6050 SDA |
 | **SCL** | 13 | D13 | MPU-6050 SCL |
 | **LED** | 27 | D27 | LED anode; cathode → GND |
+| **Battery** | 34 | D34 | 1S sense, ADC1 input-only |
 | **3V3** | — | right header 3V3 | MPU-6050 VCC |
 | **GND** | — | left or right GND | Common ground |
 
@@ -127,6 +129,10 @@ SOT-23, marking **P2** facing you, pins down: **1 gate, 2 source, 3 drain**.
 
          D27 (LED) ──── LED anode; cathode ──► GND
 
+         LiPo + ── 10 kΩ ── D34 (battery) ── 10 kΩ ── GND
+                           │
+                           └── 100 nF ── GND
+
          GND ────────────────────────────────► GND rail (ESP + SI2300 source + LiPo −)
          (3V3 from RIGHT header) ───────────► MPU-6050 VCC
 ```
@@ -138,4 +144,5 @@ For GPIO-only checks without motors, use an **LED** on each motor pin (cathode t
 - The **onboard LED (D2 / GPIO 2)** is on the right header and is **not used** in this POC profile. Phase 0 blink uses an **external LED on D27**.
 - **Do not** route motor or I2C signals to the right header in POC — keeps wiring on one side of the **board**, not the drone.
 - **1N5819** flyback diodes (one per motor) sit across each motor, band toward motor positive. The gate wire has no resistor. See [wokwi-simulation.md](./wokwi-simulation.md).
+- **Battery sense** is a 1S divider on **D34**: 10 kΩ from LiPo + to D34, 10 kΩ from D34 to GND, and 100 nF from D34 to GND. The pin sees half the cell (about 2.1 V at 4.2 V). Do not tie the cell straight to D34. With no divider the firmware still arms; `bat` reports no pack until the reading sits still in the 1S window. Below 3.00 V it refuses `arm`, and a pack already in use is cut after 5 s. Unplugging the pack cuts in about half a second.
 - For the production drone PCB, see the ESPLANE_V1 section in [elegoo-esp32-wroom32.md](./elegoo-esp32-wroom32.md) and [`esplane_v1.rs`](../../Firmware/esp-drone-rs/src/board/esplane_v1.rs).

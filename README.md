@@ -29,7 +29,7 @@ Co-Create_ESP-FLY/          ← clone the repo here (any folder name is fine)
 │   │   ├── src/
 │   │   │   ├── main.rs     ← composition root (boot, serial REPL, IMU, idle loop)
 │   │   │   ├── board/      ← pin profiles ([`BoardProfile`](Firmware/esp-drone-rs/src/board/profile.rs), [`PeripheralPins`](Firmware/esp-drone-rs/src/board/profile.rs))
-│   │   │   ├── drivers/    ← hardware drivers (motors + IMU active; power stub)
+│   │   │   ├── drivers/    ← hardware drivers (motors, IMU, 1S battery sense)
 │   │   │   ├── sensors/    ← IMU sample task (active)
 │   │   │   ├── estimation/ ← Mahony attitude (gyro + accel)
 │   │   │   ├── flight/     ← attitude PID, X mixer, 250 Hz stabilizer
@@ -337,7 +337,7 @@ More Wokwi-specific issues: [docs/hardware/wokwi-simulation.md](docs/hardware/wo
 | [`board/`](Firmware/esp-drone-rs/src/board/) | Active | [`BoardProfile`](Firmware/esp-drone-rs/src/board/profile.rs) + [`PeripheralPins`](Firmware/esp-drone-rs/src/board/profile.rs); Elegoo POC active, ESPLANE_V1 planned |
 | [`drivers/motors/`](Firmware/esp-drone-rs/src/drivers/motors/) | Active | LEDC PWM, [`MotorWiring`](Firmware/esp-drone-rs/src/drivers/motors/wiring.rs), optional bench tests |
 | [`drivers/imu/`](Firmware/esp-drone-rs/src/drivers/imu/) | Active | MPU-6050 I2C, [`ImuWiring`](Firmware/esp-drone-rs/src/drivers/imu/wiring.rs) |
-| [`drivers/power/`](Firmware/esp-drone-rs/src/drivers/power/) | Stub | Battery ADC |
+| [`drivers/power/`](Firmware/esp-drone-rs/src/drivers/power/) | Active | 1S battery voltage on D34 and low-pack cut |
 | [`sensors/`](Firmware/esp-drone-rs/src/sensors/) | Active | IMU sample task, gyro bias, Mahony (`sensors::init`) |
 | [`estimation/`](Firmware/esp-drone-rs/src/estimation/) | Active | Mahony attitude (gyro + accel) |
 | [`flight/`](Firmware/esp-drone-rs/src/flight/) | Active | Attitude PID, X-quad mixer, 250 Hz stabilizer (`att on`) |

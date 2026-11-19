@@ -52,6 +52,7 @@ The IMU samples at **250 Hz** in the background (Mahony roll/pitch/yaw in the ch
 | `imu on <hz>` | Stream IMU at **1–100 Hz** |
 | `imu off` | Stop IMU stream |
 | `imu cal` | Re-zero gyro bias — keep the board still (~1 s) |
+| `bat` | Battery voltage on D34 |
 | `att` | Attitude-mode setpoints, measured attitude, and last duties |
 | `att on` | Angle mode (**armed**). Holds level and the current yaw, thrust **0** |
 | `att off` | Leave angle mode — motors stop, **stay armed** |
@@ -65,6 +66,25 @@ The IMU samples at **250 Hz** in the background (Mahony roll/pitch/yaw in the ch
 | `pid <loop> <kp> <ki> <kd>` | Set one loop: `roll`, `pitch`, `yaw`, `roll-rate`, `pitch-rate`, `yaw-rate` |
 
 IMU lines use plain `println!` (no log prefix) while streaming so the monitor stays readable.
+
+## Battery (`bat`)
+
+1S pack voltage on **D34 / GPIO34**, through a 10 kΩ / 10 kΩ divider (pack volts = pin volts × 2) and 100 nF to GND. See [poc-left-header-wiring.md](./poc-left-header-wiring.md).
+
+The guard stays off until the reading is stable inside the 1S window for about a second. An open pin does not disarm the bench, and `arm` still works.
+
+Once a second, while a sample exists, the firmware also prints `bat 3.92V ok` for the dashboard. Those lines use that exact form: volts with two digits and no space before `V`, then `ok`, `low`, `critical`, or `unwired`.
+
+| Reading | What happens |
+|---------|----------------|
+| No stable pack | `OK battery 0.02 V — no pack (D34)`. Motors are not touched |
+| Pack detected | `battery 3.92 V — pack detected`, then `bat` prints `OK battery 3.92 V` |
+| Below **3.20 V** | `battery low — 3.15 V`. Motors keep running |
+| Below **3.00 V** | `arm` is refused. If already armed, motors cut after **5 s**: `OK disarmed — battery 2.95 V` |
+| Pack unplugged, or the reading leaves 2.50–4.60 V | Cut after about **0.5 s**: `OK disarmed — battery unplugged` |
+| Recovers to **3.30 V** | Arming is allowed again |
+
+`imu cal` and attitude mode are unchanged. A battery cut also leaves attitude mode, same as `disarm`.
 
 ## Attitude mode (`att on`)
 

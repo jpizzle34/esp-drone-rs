@@ -1,9 +1,14 @@
 /** Live X-frame. Nose is +Y, right is +X, up is +Z. Duty index is M1..M4. */
 
+import { batteryPercent, type BatteryState } from "../src/parseBattery.ts";
+
 export type DroneView = {
   setAttitude(roll: number, pitch: number, yaw: number): void;
   setMotors(duties: number[], armed: boolean): void;
+  setBattery(volts: number | null, state: BatteryState): void;
 };
+
+type Pack = { volts: number | null; state: BatteryState };
 
 type Vec3 = { x: number; y: number; z: number };
 type Pt = { x: number; y: number; depth: number };
@@ -31,6 +36,7 @@ export function mountDrone(canvas: HTMLCanvasElement): DroneView {
   const shown = { roll: 0, pitch: 0, yaw: 0 };
   let duties = [0, 0, 0, 0];
   let armed = false;
+  let pack: Pack | null = null;
   const spin = [0, 0, 0, 0];
   let last = performance.now();
   let ariaAt = 0;
@@ -57,27 +63,33 @@ export function mountDrone(canvas: HTMLCanvasElement): DroneView {
     for (let i = 0; i < 4; i++) {
       spin[i] += dt * (0.4 + (duties[i] / 100) * 14);
     }
-    draw(ctx, canvas, shown, duties, armed, spin, viewW, viewH);
+    draw(ctx, canvas, shown, duties, armed, spin, viewW, viewH, pack);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+
+  function refreshAria() {
+    const now = performance.now();
+    if (now - ariaAt < 250) return;
+    ariaAt = now;
+    const attitude = `Drone attitude roll ${target.roll.toFixed(0)} degrees, pitch ${target.pitch.toFixed(0)} degrees, yaw ${target.yaw.toFixed(0)} degrees`;
+    canvas.setAttribute("aria-label", pack ? `${attitude}, ${packAria(pack)}` : attitude);
+  }
 
   return {
     setAttitude(roll, pitch, yaw) {
       target.roll = roll;
       target.pitch = pitch;
       target.yaw = yaw;
-      const now = performance.now();
-      if (now - ariaAt < 250) return;
-      ariaAt = now;
-      canvas.setAttribute(
-        "aria-label",
-        `Drone attitude roll ${roll.toFixed(0)} degrees, pitch ${pitch.toFixed(0)} degrees, yaw ${yaw.toFixed(0)} degrees`,
-      );
+      refreshAria();
     },
     setMotors(next, isArmed) {
       armed = isArmed;
       duties = [0, 1, 2, 3].map((i) => clamp(next[i] ?? 0, 0, 100));
+    },
+    setBattery(volts, state) {
+      pack = { volts, state };
+      refreshAria();
     },
   };
 }
@@ -91,6 +103,7 @@ function draw(
   spin: number[],
   w: number,
   h: number,
+  pack: Pack | null,
 ) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   if (w < 2 || h < 2) return;
@@ -209,11 +222,80 @@ function draw(
   items.sort((a, b) => b.depth - a.depth);
   for (const item of items) item.paint();
   drawAttitude(ctx, w, h, pose);
+  if (pack) drawBattery(ctx, w, pack);
 }
 
 const ROLL_COLOR = "#5b9fd6";
 const PITCH_COLOR = "#3dbb8f";
 const YAW_COLOR = "#d6a15b";
+const BATTERY_COLOR: Record<BatteryState, string> = {
+  ok: "#3dbb8f",
+  low: "#e0a106",
+  critical: "#e25c5c",
+  unwired: "#8b98a8",
+};
+
+function packAria(pack: Pack): string {
+  if (pack.state === "unwired") {
+    return pack.volts === null ? "no pack" : `no pack, ${pack.volts.toFixed(2)} volts`;
+  }
+  const volts = pack.volts === null ? "voltage unknown" : `${pack.volts.toFixed(2)} volts`;
+  return `battery ${volts} ${pack.state}`;
+}
+
+function drawBattery(ctx: CanvasRenderingContext2D, w: number, pack: Pack) {
+  const compact = w < 680;
+  const x = compact ? 70 : 86;
+  const y = compact ? 48 : 70;
+  const color = BATTERY_COLOR[pack.state];
+  const pct = pack.state === "unwired" || pack.volts === null ? 0 : batteryPercent(pack.volts);
+  const voltsText = pack.volts === null ? "" : `${pack.volts.toFixed(2)} V`;
+  let headline = voltsText || "—";
+  if (pack.state === "unwired") headline = "no pack";
+  else if (compact) headline = `${headline} ${pack.state}`;
+  const secondary = pack.state === "unwired" ? voltsText : pack.state;
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = color;
+  ctx.font = "600 13px IBM Plex Sans, Segoe UI, sans-serif";
+  ctx.fillText(headline, x, y - (compact ? 30 : 48));
+  if (!compact && secondary) {
+    ctx.font = "12px IBM Plex Sans, Segoe UI, sans-serif";
+    ctx.fillText(secondary, x, y - 28);
+  }
+  paintBatteryGlyph(ctx, x, y, color, pct);
+  ctx.restore();
+}
+
+function paintBatteryGlyph(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  color: string,
+  pct: number,
+) {
+  const bw = 34;
+  const bh = 16;
+  const left = x - bw / 2;
+  const top = y - bh / 2;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(left, top, bw, bh, 3);
+  ctx.stroke();
+  ctx.fillRect(left + bw - 0.5, y - 3, 3, 6);
+  if (pct > 0) {
+    ctx.beginPath();
+    ctx.roundRect(left + 2, top + 2, bw - 4, bh - 4, 2);
+    ctx.clip();
+    ctx.globalAlpha = 0.9;
+    ctx.fillRect(left + 2, top + 2, (bw - 4) * (pct / 100), bh - 4);
+  }
+  ctx.restore();
+}
 
 function drawAttitude(
   ctx: CanvasRenderingContext2D,

@@ -20,8 +20,16 @@ pub trait PeripheralPins {
     type StatusLedPin;
     type MotorPins: MotorWiring;
     type ImuPins: ImuWiring;
+    type BatteryPin;
 
-    fn split(self) -> (Self::StatusLedPin, Self::MotorPins, Self::ImuPins);
+    fn split(
+        self,
+    ) -> (
+        Self::StatusLedPin,
+        Self::MotorPins,
+        Self::ImuPins,
+        Self::BatteryPin,
+    );
 }
 
 /// Hardware pin map for one board + wiring profile.
@@ -37,6 +45,7 @@ pub trait BoardProfile {
     fn take(pins: Pins) -> Self::Pins;
     fn status_led() -> BoardPin;
     fn imu_i2c() -> (BoardPin, BoardPin);
+    fn battery_sense() -> BoardPin;
     #[allow(dead_code)] // part of the board contract; used when adding new profiles
     fn motor_pin_meta() -> &'static [MotorPinMeta; 4];
     fn motor_table() -> &'static [MotorMeta; 4];

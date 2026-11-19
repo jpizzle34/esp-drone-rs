@@ -23,6 +23,8 @@ Build output goes to `Firmware/esp-drone-rs/target/` (same folder as `wokwi.toml
 
 Each motor channel is the POC breadboard: an **SI2300** N-channel MOSFET as a low-side switch, gate tied straight to the GPIO, plus a flyback diode. The four motors are in parallel on the supply. No series resistors and no pull-downs.
 
+The diagram has no pack divider on D34. `bat` stays on "no pack", and the low-battery cut does not run.
+
 ```
 GPIO (PWM) ───────────► SI2300 GATE
 motor supply ─────────► motor +  (8520 + terminal; 3V3 POC or 1S LiPo)

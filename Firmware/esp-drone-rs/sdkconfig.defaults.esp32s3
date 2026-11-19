@@ -1,0 +1,5 @@
+# ESP32-S3 (Xtensa LX7). Loaded only when MCU=esp32s3.
+# Not used by the Elegoo build. Flash size stays in sdkconfig.defaults until the
+# SuperMini part is confirmed.
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ=240

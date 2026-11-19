@@ -6,22 +6,79 @@ todos:
       content: "Phase 0: esp-drone-rs scaffold — build, flash, serial log on ESP32-WROOM-32 devkit"
       status: completed
     - id: p1-poc-imu
-      content: "Phase 1 POC: I2C MPU6050 read + stream gyro/accel over serial (breadboard wiring)"
+      content: "Phase 1 POC: I2C MPU6050 on D14/D13. Board was rotated and the readings look right. MPU axes are the body axes — no extra software rotation."
       status: completed
     - id: p1-poc-motor
-      content: "Phase 1 POC: LEDC PWM spin one motor (or LED stand-in) from serial command"
+      content: "Phase 1 POC: LEDC PWM and serial motor commands"
       status: completed
     - id: p2-bench-quad
-      content: "Phase 2: 4-motor bench prop-test + basic arming gate on POC or ESPLANE pins"
+      content: "Phase 2: 4-motor bench, arming gate, disarmed by default. SI2300 low-side + 1N5819 per channel is the documented motor stage, not new work."
       status: completed
-    - id: p3-fly-mvp
-      content: "Phase 3 MVP: complementary fusion + PID + 1kHz stabilizer — tethered hover via serial setpoints"
+    - id: p3-attitude-fw
+      content: "Phase 3 firmware: Mahony, angle/rate PID, X mixer, 250 Hz stabilizer (not 1 kHz, not core-pinned), serial att. Flight exit is a separate task."
+      status: completed
+    - id: p5-battery-fw
+      content: "1S voltage sense and low-pack cut in firmware (D34 / GPIO34, ADC1, divider ×2, bat). Guard stays idle until a stable pack is seen."
+      status: completed
+    - id: frame-page
+      content: "Frame design page docs/hardware/frame-90mm.html — 90 mm shaft-to-shaft, interactive 3D. 55 mm props are an assumption. Printing is separate."
+      status: completed
+    - id: p5-battery-wiring
+      content: "Not started: wire the D34 divider and confirm bat on the bench — 10 kΩ LiPo+ to D34, 10 kΩ D34 to GND, 100 nF D34 to GND. Do not tie the cell straight to D34. No flight required."
+      status: pending
+    - id: p3-mixer-check
+      content: "Not started: props-off mixer sign check — arm, att on, att thrust 15, low side speeds up. No flight required."
+      status: pending
+    - id: board-layout-seam
+      content: "Completed: shared LEDC motor wiring, chip-selected battery ADC calibration, and sdkconfig.defaults.<mcu>. Cargo target plus MCU selects the image. Elegoo stays the default. A new same-chip layout is a BoardProfile. No runtime board switch."
+      status: completed
+    - id: board-esp32s3-supermini
+      content: "Not started: ESP32-S3 Type-C SuperMini board profile. Already Xtensa on the Elegoo ESP32-WROOM-32 (xtensa-esp32-espidf, LX6); not a move off RISC-V. S3 is LX7 (xtensa-esp32s3-espidf), different ESP-IDF chip config, native USB-C/JTAG, fewer pins. Add a profile, retarget, and re-home IMU, four motor PWM lines, status LED, and battery sense onto pins confirmed from the schematic or silkscreen. Keep the Elegoo profile building until the SuperMini boots. Separate from ESP-FLY S3. Does not replace the Elegoo D34 divider or props-off mixer check."
+      status: pending
+    - id: frame-measure-prop
+      content: "Not started: measure the real prop diameter before printing. 55 mm is unverified."
+      status: pending
+    - id: frame-print
+      content: "Not started: print the 90 mm frame. Do this after the prop diameter is measured."
+      status: pending
+    - id: dash-battery
+      content: "Show battery on the IMU dashboard and on its 3D airframe view. Firmware prints a 1 Hz bat 3.92V ok line; bat still answers on demand."
+      status: completed
+    - id: p3-tether-hover
+      content: "Not started: tethered hover, then rate-then-angle tune. Phase 3 exit. Needs the airframe. Not being worked while the drone is not in hand."
       status: pending
     - id: p4-wifi-crtp
-      content: "Phase 4: WiFi AP + UDP/CRTP — mobile app control"
+      content: "Not started: Phase 4 — WiFi AP + UDP/CRTP, mobile app control"
       status: pending
-    - id: p5-product
-      content: "Phase 5+: battery PM, LEDs/buzzer, Kalman/position hold, decks, ESP-NOW — priority backlog"
+    - id: p5-autoland
+      content: "Not started: auto-land thresholds beyond the existing low-pack cut"
+      status: pending
+    - id: p5-leds
+      content: "Not started: status LED sequences and boot patterns"
+      status: pending
+    - id: p5-buzzer
+      content: "Not started: buzzer / sound cues"
+      status: pending
+    - id: p5-mag-baro
+      content: "Not started: magnetometer + baro (HMC5883L, MS5611)"
+      status: pending
+    - id: p5-kalman
+      content: "Not started: Kalman estimator"
+      status: pending
+    - id: p5-pos-hold
+      content: "Not started: position hold (PMW3901 flow deck)"
+      status: pending
+    - id: p5-param-log
+      content: "Not started: runtime param/log tuning"
+      status: pending
+    - id: p5-esp-now
+      content: "Not started: ESP-NOW radio control"
+      status: pending
+    - id: p5-esp-fly-s3
+      content: "Not started: ESP-FLY S3 pin profile"
+      status: pending
+    - id: p5-esplane-v1
+      content: "Not started: ESPLANE_V1 board profile. esplane_v1.rs holds pin constants only; the feature does not build."
       status: pending
 isProject: false
 ---
@@ -32,13 +89,27 @@ isProject: false
 
 Build **incrementally with quick wins first**. Each phase has a narrow scope, a concrete hardware setup, and pass/fail exit criteria before moving on. The existing C firmware in `[Firmware/esp-drone/](Firmware/esp-drone/)` stays as **reference only** — we port behavior, not files.
 
-**End target:** ESP32-WROOM-32 (Xtensa, dual-core), Rust on ESP-IDF (`esp-idf-rs`), bare-metal-style flight loop (FreeRTOS underneath, stabilizer pinned to core 1).
+**End target:** ESP32-WROOM-32 (Xtensa, dual-core), Rust on ESP-IDF (`esp-idf-rs`), FreeRTOS underneath. The stabilizer that is in the tree runs at **250 Hz** and is **not** pinned to a core. A 1 kHz loop and a core 1 pin wait on a faster sensor.
 
-**Near-term focus:** POC hardware on a devkit/breadboard to confirm Rust toolchain + drivers work before touching the full drone PCB or WiFi stack.
+**Near-term focus:** Phases 0–2 are done. Phase 3 firmware is in; the flight exit is not. The next hardware that does not need a flight is the D34 divider (`bat` check) and the props-off mixer sign check.
+
+This file is the only task and decision log. Cursor rule `.cursor/rules/update-plan.mdc` requires updating it when a task is added, started, or completed: set the `todos` status, mark the phase or backlog row with `**Status:**`, and record decisions under `## Decisions`. YAML `pending` covers both **in progress** and **not started**; the todo text and the phase body say which.
+
+## Decisions
+
+Newest first. One or two lines. Date is when the decision was recorded.
+
+- 2026-11-19: The battery task prints `bat 3.92V ok` once a second for the IMU dashboard. `bat` still answers on demand. The gauge is linear from 3.00 V to 4.20 V; unwired means no pack.
+- 2026-11-19: Attitude firmware is Mahony, angle/rate PID, an X mixer, and a 250 Hz stabilizer in `flight/stabilizer.rs`. It is not core-pinned. Phase 3 stays in progress until the props-off mixer check and a tethered hover.
+- 2026-11-19: 1S voltage sense and the low-pack cut are in `drivers/power/`. The D34 divider is not wired. Auto-land beyond that cut stays later. MPU-6050 axes are the body axes; there is no extra software rotation.
+- 2026-11-19: `docs/hardware/frame-90mm.html` is the frame design (90 mm shafts). 55 mm props are an assumption until measured. The frame is not printed.
+- 2026-11-19: This plan is the tracker. New tasks, completions, and decisions are written here as they happen, not in a separate doc.
 
 ---
 
 ## POC hardware (Phases 0–2)
+
+**Status:** completed (2026-11-19).
 
 **Board:** Elegoo ESP32-WROOM-32 — `**POC_LEFT_HEADER` profile (all signals on left header, VIN bottom-left). Documented in `[docs/hardware/](docs/hardware/)`.
 
@@ -47,9 +118,12 @@ Build **incrementally with quick wins first**. Each phase has a narrow scope, a 
 | Status LED  | **D27 / GPIO 27** (external LED; onboard D2 not used) |
 | IMU I2C     | **D14 SDA, D13 SCL** (GPIO 14, 13)                    |
 | Motor M1–M4 | **D32, D33, D25, D26** (GPIO 32, 33, 25, 26)          |
+| Battery     | **D34 / GPIO 34** — ADC1, input-only. Divider not wired. |
 | 3V3 / GND   | Right **3V3** for IMU; **GND** on either header       |
 
 Code: `[Firmware/esp-drone-rs/src/board/elegoo_esp32_wroom32.rs](Firmware/esp-drone-rs/src/board/elegoo_esp32_wroom32.rs)`
+
+Motor stage, already documented, not open work: each channel is an **SI2300** low-side switch and a **1N5819** across the motor. See `[docs/hardware/poc-left-header-wiring.md](docs/hardware/poc-left-header-wiring.md)`.
 
 POC wiring diagram (minimal):
 
@@ -57,11 +131,17 @@ POC wiring diagram (minimal):
 flowchart LR
     esp32["ESP32-WROOM-32"]
     mpu["MPU6050 breakout"]
-    mot["Motor or LED"]
+    mot["SI2300 + motor"]
 
-    esp32 -->|"I2C 21/22"| mpu
-    esp32 -->|"LEDC GPIO e.g. 25"| mot
+    esp32 -->|"I2C D14/D13"| mpu
+    esp32 -->|"LEDC D32 D33 D25 D26"| mot
 ```
+
+### Airframe
+
+- **Design page** — **completed** (2026-11-19). `[docs/hardware/frame-90mm.html](docs/hardware/frame-90mm.html)`: 90 mm shaft-to-shaft, interactive 3D viewer. **55 mm props are an assumption, not a measurement.**
+- **Measure the real prop diameter** — **not started.** Do this before printing.
+- **Print the frame** — **not started.**
 
 ---
 
@@ -70,7 +150,7 @@ flowchart LR
 - **Stack:** `[esp-idf-sys](https://github.com/esp-rs/esp-idf-sys)` + `[esp-idf-hal](https://github.com/esp-rs/esp-idf-hal)` + `[esp-idf-svc](https://github.com/esp-rs/esp-idf-svc)` (WiFi deferred until Phase 4)
 - **Target:** `xtensa-esp32-espidf`, ESP-IDF **5.3.x or 5.4.x**
 - **Not** `esp-hal` (no_std) — you asked to keep ESP-IDF
-- **Flight loop (Phase 3+):** 1 kHz task on APP CPU; comm/WiFi on PRO CPU when added
+- **Flight loop (in tree):** 250 Hz, same rate as the IMU sample task. Not pinned to a core. 1 kHz waits on a faster sensor. WiFi, when it exists, stays off that loop.
 
 ---
 
@@ -83,13 +163,13 @@ Firmware/
     Cargo.toml
     src/
       main.rs         # composition root
-      board/          # BoardProfile + PeripheralPins [active]
-      drivers/        # motors + imu [active], power [stub]
+      board/          # Elegoo POC [active]; ESPLANE_V1 constants only, feature does not build
+      drivers/        # motors, imu, power (1S sense + cut) [active]
       sensors/        # IMU 250 Hz + gyro bias [active]
       estimation/     # Mahony fusion [active]
-      flight/         # stabilizer, PID, mixer [stub]
-      comm/           # serial, CRTP/WiFi [stub]
-      safety/         # arming, failsafe [stub]
+      flight/         # angle/rate PID, X mixer, 250 Hz stabilizer [active]
+      comm/           # serial REPL, att, bat [active]; CRTP/WiFi [stub]
+      safety/         # arming gate [active]
 ```
 
 Split into separate workspace crates later only if compile times or coupling warrant it.
@@ -98,13 +178,15 @@ Split into separate workspace crates later only if compile times or coupling war
 
 ## Phase 0 — Rust on ESP32 works (quick win #1)
 
+**Status:** completed (2026-11-19).
+
 **Goal:** Prove WSL2 toolchain → build → flash → serial log on real hardware.
 
 **Scope:**
 
 - Scaffold from `[esp-rs/esp-idf-template](https://github.com/esp-rs/esp-idf-template)`, MCU `esp32`
 - `sdkconfig.defaults`: 240 MHz, dual-core, 4 MB flash, no PSRAM
-- `main.rs`: NVS init, boot banner, blink devkit LED (GPIO 2 on many DevKitC boards)
+- `main.rs`: NVS init, boot banner, blink devkit LED (GPIO 2 on many DevKitC boards). POC blink landed on an external LED on **D27**.
 
 **Host setup:**
 
@@ -123,9 +205,11 @@ espflash flash --monitor target/xtensa-esp32-espidf/debug/drone
 
 ## Phase 1 — POC drivers (quick wins #2 and #3)
 
-Two small milestones; either order is fine, but **IMU first** is lower risk (no spinning parts).
+**Status:** completed (2026-11-19). Both slices below are done.
 
 ### Phase 1a — MPU6050 over I2C
+
+**Status:** completed (2026-11-19).
 
 **Goal:** Confirm Rust I2C + register reads match reality.
 
@@ -133,7 +217,9 @@ Two small milestones; either order is fine, but **IMU first** is lower risk (no 
 
 - Minimal MPU6050 driver (init, gyro/accel read, scales) — not full 3500-line C driver
 - FreeRTOS task @ 100–250 Hz printing roll/pitch/yaw derived from accel (no fusion yet)
-- Pins: SDA=21, SCL=22 unless your breakout differs
+- Pins landed on the POC left header: **SDA D14 / GPIO 14, SCL D13 / GPIO 13**
+
+**Landed:** The user physically rotated the board and the readings look right. Firmware treats the MPU-6050 axes as the body axes. There is no extra software rotation. Fusion came later, in Phase 3.
 
 **Reference C:** `[mpu6050.c](Firmware/esp-drone/components/drivers/i2c_devices/mpu6050/mpu6050.c)`, sensor task in `[sensors_mpu6050_hm5883L_ms5611.c](Firmware/esp-drone/components/core/crazyflie/hal/src/sensors_mpu6050_hm5883L_ms5611.c)`
 
@@ -142,6 +228,8 @@ Two small milestones; either order is fine, but **IMU first** is lower risk (no 
 **Effort:** ~1–2 days
 
 ### Phase 1b — LEDC PWM (motor or LED)
+
+**Status:** completed (2026-11-19).
 
 **Goal:** Confirm Rust can drive PWM the way `[motors.c](Firmware/esp-drone/components/drivers/general/motors/motors.c)` does.
 
@@ -159,16 +247,19 @@ Two small milestones; either order is fine, but **IMU first** is lower risk (no 
 
 ## Phase 2 — Bench quad + arming gate
 
+**Status:** completed (2026-11-19).
+
 **Goal:** All four motor channels work; safe arming semantics before closed-loop flight.
 
 **Scope:**
 
-- Extend LEDC to 4 channels — start with POC GPIOs, then switch to **ESPLANE_V1 motor pins** (4, 33, 32, 25) via [`esplane_v1.rs`](Firmware/esp-drone-rs/src/board/esplane_v1.rs) if using drone PCB
+- Extend LEDC to 4 channels on POC GPIOs **D32, D33, D25, D26**
 - Motor test chirp on arm (from C `motors.c` test tones)
-- `board` module: `PocBoard` vs `EsplaneV1` pin profiles behind a feature flag
+- `board` module: Elegoo POC profile is the one that builds. ESPLANE_V1 is constants only — see Phase 5, **not started**
 - Arming: disarmed by default; arm only via explicit serial command; disarm on any error
+- Motor stage already in the wiring doc: **SI2300** gate driven by the GPIO, **1N5819** across each motor. Not a new task.
 
-**Deferred:** attitude control, WiFi, battery ADC (optional stub)
+**Deferred at the time:** attitude control and battery ADC. Both firmwares have since landed (Phase 3 attitude firmware, battery sense below). WiFi is still Phase 4.
 
 **Exit criteria:** All 4 motors respond to manual throttle mix test; disarm kills PWM immediately.
 
@@ -178,27 +269,41 @@ Two small milestones; either order is fine, but **IMU first** is lower risk (no 
 
 ## Phase 3 — Flyable MVP (closed loop)
 
+**Status:** in progress. The firmware task is completed. The exit checks are **not started**. The drone is not in hand, so those checks are not being worked.
+
 **Goal:** Tethered hover with **serial setpoints** — first real flight on Rust, still no WiFi.
 
-**Scope (port behavior from C, not line-by-line):**
+### Attitude firmware
 
-| Component                     | C reference                                                                                                                                                                |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Complementary / Mahony fusion | `[sensfusion6.c](Firmware/esp-drone/components/core/crazyflie/modules/src/sensfusion6.c)` → `src/estimation/`                                                                                  |
-| PID attitude control          | `[controller_pid.c](Firmware/esp-drone/components/core/crazyflie/modules/src/controller_pid.c)`, `[pid.c](Firmware/esp-drone/components/core/crazyflie/modules/src/pid.c)` → `src/flight/pid.rs` |
-| X-quad mixer                  | `[power_distribution_stock.c](Firmware/esp-drone/components/core/crazyflie/modules/src/power_distribution_stock.c)` → `src/flight/mixer.rs`                                                        |
-| 1 kHz stabilizer loop         | `[stabilizer.c](Firmware/esp-drone/components/core/crazyflie/modules/src/stabilizer.c)` → `src/flight/stabilizer.rs`                                                                                    |
+**Status:** completed (2026-11-19). This is not a stub. Landing it does not close the phase.
 
-**Also:**
+| Component            | Where |
+| -------------------- | ----- |
+| Mahony fusion        | `[estimation/fusion.rs](Firmware/esp-drone-rs/src/estimation/fusion.rs)` — MPU axes are the body axes |
+| Angle/rate PID       | `[flight/pid.rs](Firmware/esp-drone-rs/src/flight/pid.rs)`, `[flight/attitude.rs](Firmware/esp-drone-rs/src/flight/attitude.rs)` |
+| X-quad mixer         | `[flight/mixer.rs](Firmware/esp-drone-rs/src/flight/mixer.rs)` |
+| 250 Hz stabilizer    | `[flight/stabilizer.rs](Firmware/esp-drone-rs/src/flight/stabilizer.rs)` — not 1 kHz, not pinned to a core |
+| Serial `att`         | `[comm/serial](Firmware/esp-drone-rs/src/comm/serial.rs)` |
 
-- Stabilizer pinned to **core 1**, high priority
-- Rate supervisor (loop timing watchdog)
-- Serial setpoints: roll/pitch/yaw/thrust
-- Low-battery disarm if ADC wired (optional for MVP)
+C reference, for the port: `[sensfusion6.c](Firmware/esp-drone/components/core/crazyflie/modules/src/sensfusion6.c)`, `[controller_pid.c](Firmware/esp-drone/components/core/crazyflie/modules/src/controller_pid.c)`, `[pid.c](Firmware/esp-drone/components/core/crazyflie/modules/src/pid.c)`, `[power_distribution_stock.c](Firmware/esp-drone/components/core/crazyflie/modules/src/power_distribution_stock.c)`, `[stabilizer.c](Firmware/esp-drone/components/core/crazyflie/modules/src/stabilizer.c)`.
+
+### Props-off mixer sign check
+
+**Status:** not started. No flight. Do this beside the D34 divider wiring below.
+
+`arm`, then `att on`, then `att thrust 15`. Tilt the board and watch the low side speed up. Props stay off. Same check as `[docs/hardware/serial-commands.md](docs/hardware/serial-commands.md)`.
+
+### Tethered hover and tune
+
+**Status:** not started. Needs the airframe. Not being worked while the drone is not in hand.
+
+Hold roughly level in angle mode, manual thrust for altitude, disarm still instant, then rate-then-angle tune.
+
+**Exit criteria:** the mixer sign check, then tethered hover. Firmware in the tree is not enough.
+
+**Also next, no flight:** wire the D34 divider and confirm `bat` — **not started**, written up under Phase 5 P1 so the circuit stays with the battery work.
 
 **Explicitly out of scope:** Kalman, position hold, CRTP, param/log system, deck drivers, Xtensa DSP lib (use Rust `libm` instead)
-
-**Exit criteria:** Tethered drone holds roughly level in angle mode; manual throttle controls altitude; disarm works instantly.
 
 **Effort:** ~1–2 weeks
 
@@ -206,13 +311,15 @@ Two small milestones; either order is fine, but **IMU first** is lower risk (no 
 
 ## Phase 4 — WiFi + CRTP (product control path)
 
+**Status:** not started. Do not pull this forward.
+
 **Goal:** Existing ESP-Drone mobile app works again.
 
 **Scope:**
 
 - WiFi AP: `ESP-DRONE` / `12345678`, UDP port **2390** (from `[wifi_esp32.c](Firmware/esp-drone/components/drivers/general/wifi/wifi_esp32.c)`)
 - CRTP framing + RPYT commander (`[crtp.c](Firmware/esp-drone/components/core/crazyflie/modules/src/crtp.c)`, `[crtp_commander_rpyt.c](Firmware/esp-drone/components/core/crazyflie/modules/src/crtp_commander_rpyt.c)`)
-- WiFi on core 0 → setpoint channel → stabilizer on core 1
+- WiFi on core 0, setpoints into the stabilizer. Pinning that stabilizer to core 1 is still open; the loop in the tree is not pinned.
 - Link-loss timeout disarms
 
 **Exit criteria:** Phone app controls flight; link loss disarms within timeout.
@@ -221,21 +328,60 @@ Two small milestones; either order is fine, but **IMU first** is lower risk (no 
 
 ---
 
-## Phase 5+ — Priority backlog (plan only until Phase 4 done)
+## Phase 5+ — Priority backlog
 
-Work these in order unless hardware needs dictate otherwise:
+Phase 4 is still later. Battery **firmware** moved ahead of it because the cut is in the tree. The rest of this table is **not started**.
 
-| Priority | Feature                                | C reference                                                                                                                                                         | Value                                                    |
-| -------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| P1       | Battery PM + auto-land thresholds      | `[pm_esplane.c](Firmware/esp-drone/components/core/crazyflie/hal/src/pm_esplane.c)`, `[adc_esp32.c](Firmware/esp-drone/components/drivers/general/adc/adc_esp32.c)` | Safety for real flights                                  |
-| P2       | Status LEDs + boot sequences           | `[led_esp32.c](Firmware/esp-drone/components/drivers/general/led/led_esp32.c)`, `[ledseq.c](Firmware/esp-drone/components/core/crazyflie/hal/src/ledseq.c)`         | User feedback                                            |
-| P3       | Buzzer / sound cues                    | `[buzzer.c](Firmware/esp-drone/components/core/crazyflie/hal/src/buzzer.c)`                                                                                         | Arming feedback                                          |
-| P4       | Magnetometer + baro (HMC5883L, MS5611) | deck I2C drivers                                                                                                                                                    | Better heading / altitude                                |
-| P5       | Kalman estimator                       | `[estimator_kalman.c](Firmware/esp-drone/components/core/crazyflie/modules/src/estimator_kalman.c)`                                                                 | Smoother state est.                                      |
-| P6       | Position hold (PMW3901 flow deck)      | `[pmw3901/](Firmware/esp-drone/components/drivers/spi_devices/pmw3901/)`                                                                                            | Indoor hover hold                                        |
-| P7       | Runtime param/log tuning               | `[param.c](Firmware/esp-drone/components/core/crazyflie/modules/src/param.c)`, `[log.c](Firmware/esp-drone/components/core/crazyflie/modules/src/log.c)`            | Dev tooling — replace with simpler NVS + structured logs |
-| P8       | ESP-NOW radio control                  | not in C tree                                                                                                                                                       | Alternative to WiFi app                                  |
-| P9       | ESP-FLY S3 pin profile                 | `TARGET_ESP32_S2_DRONE_V1_2` in Kconfig                                                                                                                             | If targeting XIAO S3 hardware later                      |
+| Priority | Feature | Status | C reference / where | Value |
+| -------- | ------- | ------ | ------------------- | ----- |
+| P1a | 1S voltage sense + low-pack cut | **completed** (2026-11-19) | `[drivers/power/](Firmware/esp-drone-rs/src/drivers/power/)` | Arming guard for a real pack |
+| P1b | Wire the D34 divider and check `bat` on the bench | **not started** | `[poc-left-header-wiring.md](docs/hardware/poc-left-header-wiring.md)`, `[serial-commands.md](docs/hardware/serial-commands.md)` | Next hardware step that does not need a flight |
+| P1c | Auto-land beyond the existing cut | **not started** | `[pm_esplane.c](Firmware/esp-drone/components/core/crazyflie/hal/src/pm_esplane.c)` | Descent, not only a cut |
+| P2 | Status LEDs + boot sequences | **not started** | `[led_esp32.c](Firmware/esp-drone/components/drivers/general/led/led_esp32.c)`, `[ledseq.c](Firmware/esp-drone/components/core/crazyflie/hal/src/ledseq.c)` | User feedback |
+| P3 | Buzzer / sound cues | **not started** | `[buzzer.c](Firmware/esp-drone/components/core/crazyflie/hal/src/buzzer.c)` | Arming feedback |
+| P4 | Magnetometer + baro (HMC5883L, MS5611) | **not started** | deck I2C drivers | Better heading / altitude |
+| P5 | Kalman estimator | **not started** | `[estimator_kalman.c](Firmware/esp-drone/components/core/crazyflie/modules/src/estimator_kalman.c)` | Smoother state est. |
+| P6 | Position hold (PMW3901 flow deck) | **not started** | `[pmw3901/](Firmware/esp-drone/components/drivers/spi_devices/pmw3901/)` | Indoor hover hold |
+| P7 | Runtime param/log tuning | **not started** | `[param.c](Firmware/esp-drone/components/core/crazyflie/modules/src/param.c)`, `[log.c](Firmware/esp-drone/components/core/crazyflie/modules/src/log.c)` | Dev tooling — replace with simpler NVS + structured logs |
+| P8 | ESP-NOW radio control | **not started** | not in C tree | Alternative to WiFi app |
+| P9 | ESP-FLY S3 pin profile | **not started** | `TARGET_ESP32_S2_DRONE_V1_2` in Kconfig | If targeting XIAO S3 hardware later |
+| — | ESPLANE_V1 board profile | **not started** | `[esplane_v1.rs](Firmware/esp-drone-rs/src/board/esplane_v1.rs)` constants only; the feature does not build | Production PCB pins |
+
+### P1a — Battery sensing firmware
+
+**Status:** completed (2026-11-19).
+
+- Pin: **D34 / GPIO34**, ADC1, input-only, POC left header.
+- Scale: 1S only, divider ×2. The pin is meant to see half the cell (about 2.1 V at 4.2 V).
+- Guard stays off until the reading is stable inside the 1S window, so an unwired bench still arms.
+- Below **3.20 V**: warn. Below **3.00 V**: refuse `arm`; if already armed, cut after **5 s**. Unplug, or a reading outside **2.50–4.60 V**: cut in about **0.5 s**. Arming allowed again at **3.30 V**.
+- Serial: `bat` on demand, plus a 1 Hz `bat 3.92V ok` line for the dashboard. Docs: `[poc-left-header-wiring.md](docs/hardware/poc-left-header-wiring.md)`, `[serial-commands.md](docs/hardware/serial-commands.md)`.
+
+### P1b — Divider wiring and bench `bat` check
+
+**Status:** not started. This is the hardware step to do without a flight, next to the props-off mixer check in Phase 3.
+
+Circuit, not yet built: **10 kΩ** from LiPo+ to D34, **10 kΩ** from D34 to GND, **100 nF** from D34 to GND. Do not tie the cell straight to D34. Then confirm `bat` on the bench.
+
+### Dashboard battery
+
+**Status:** completed (2026-11-19).
+
+Show pack voltage on the IMU dashboard (`[tools/imu-dashboard](tools/imu-dashboard)`) and on the 3D airframe view there. The battery task prints `bat 3.92V ok` once a second for that dashboard. `bat` still answers on demand.
+
+---
+
+### ESP32-S3 Type-C SuperMini
+
+**Status:** not started.
+
+The user asked to switch onto an ESP32-S3 Type-C SuperMini and described it as switching to Xtensa. The firmware is already Xtensa: target `xtensa-esp32-espidf` on the Elegoo ESP32-WROOM-32 (Xtensa LX6). This is not a move off RISC-V. ESP32-S3 is also Xtensa, but LX7. The Rust target is `xtensa-esp32s3-espidf`, with a different ESP-IDF chip config, a native USB-C/JTAG port (not the CP2102 on the Elegoo), and a different pin map. The SuperMini exposes far fewer pins than the 30-pin Elegoo devkit.
+
+The layout seam is in place. A new same-chip pin map implements `BoardProfile` and calls `wire_ledc_motors`. Battery ADC calibration follows the chip. `sdkconfig.defaults.esp32` and `sdkconfig.defaults.esp32s3` split the CPU clock. Switching chip is `target` and `MCU` in `.cargo/config.toml`. There is no runtime hotswap.
+
+Add a board profile for the ESP32-S3 SuperMini Type-C, retarget the crate, and re-home the IMU, the four motor PWM lines, the status LED, and battery sense (D34 on the current POC) onto pins that board actually breaks out. Confirm the pin choices against the board schematic or silkscreen before coding them. Do not invent a GPIO map. Keep the Elegoo POC profile building until the SuperMini boots. This is a different board from `p5-esp-fly-s3` (ESP-FLY S3 product pin profile); do not merge them. It does not replace the open Elegoo bench tasks (D34 divider, props-off mixer check). Those stay on the current board.
+
+**Exit:** the SuperMini boots the Rust firmware, the serial REPL answers, and the chosen pins are written down in `docs/hardware/`.
 
 ---
 
@@ -244,15 +390,15 @@ Work these in order unless hardware needs dictate otherwise:
 - Full ~405-file C port
 - Xtensa DSP library port (~14k LOC) — use Rust math instead
 - WiFi before Phase 4
-- Full drone PCB pinout before Phase 1 POC passes (unless you already have PCB wired)
-- Kalman / position hold before MVP flies
+- Kalman / position hold before the MVP has hovered
+- Treating the frame page as a printed frame, or 55 mm as a measured prop
 
 ---
 
 ## ESP32-WROOM-32 notes
 
 - 4 MB flash typical; disable PSRAM in sdkconfig
-- ADC1 only when WiFi active (Phase 4+)
+- Battery sense is already on **ADC1** (GPIO34). Keep using ADC1 when WiFi is on (Phase 4+); ADC2 and WiFi do not share.
 - Avoid strapping pins 0, 2, 12, 15 for outputs that boot incorrectly
 - Dual-core: `CONFIG_FREERTOS_UNICORE=n`
 
@@ -263,13 +409,16 @@ Work these in order unless hardware needs dictate otherwise:
 | Risk                     | Mitigation                                                     |
 | ------------------------ | -------------------------------------------------------------- |
 | Toolchain pain on WSL2   | Phase 0 is a hard gate; use `espup` + project in WSL home dir  |
-| POC wiring ≠ drone PCB   | `board` trait with `PocBoard` / `EsplaneV1` profiles           |
-| Scope creepmaina.        | Each phase has exit criteria; no WiFi until Phase 4            |
+| POC wiring ≠ drone PCB   | `board` trait with Elegoo POC active; ESPLANE_V1 not started   |
+| Scope creep              | Each phase has exit criteria; no WiFi until Phase 4            |
 | GPL on ported algorithms | Mark ported modules; retain LICENSE when copying control logic |
+| Unwired D34              | Guard stays idle so the bench still arms; do not read a floating pin as an empty pack cut |
 
 ---
 
 ## First PR after plan approval (Phase 0 + Phase 1a only)
+
+**Status:** completed (2026-11-19). That first slice landed, and later phases have moved past it. Kept here so the original cut stays visible.
 
 Keep the first PR **small**:
 

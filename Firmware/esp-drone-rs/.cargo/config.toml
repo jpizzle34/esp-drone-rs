@@ -1,4 +1,7 @@
 [build]
+# Elegoo ESP32-WROOM-32 (Xtensa LX6). One image boots on one chip.
+# ESP32-S3 SuperMini: set this to xtensa-esp32s3-espidf and MCU below to esp32s3.
+# That picks sdkconfig.defaults.esp32s3. Do not invent the SuperMini pin map here.
 target = "xtensa-esp32-espidf"
 # Sources ~/export-esp.sh before rustc, so the linker sees the Xtensa GCC.
 rustc-wrapper = "scripts/esp-env.sh"
@@ -13,6 +16,7 @@ rustflags = [ "--cfg",  "espidf_time64"]
 build-std = ["std", "panic_abort"]
 
 [env]
+# Must match `target`. embuild loads sdkconfig.defaults.<MCU> after sdkconfig.defaults.
 MCU = "esp32"
 ESP_IDF_VERSION = "v5.5.3"
 ESP_IDF_TOOLS_INSTALL_DIR = "workspace"

@@ -33,10 +33,10 @@ src/
 ├── drivers/
 │   ├── motors/       LEDC PWM + MotorWiring + optional bench tests [active]
 │   ├── imu/          MPU6050 I2C + ImuWiring [active]
-│   └── power/        battery ADC [stub]
+│   └── power/        1S battery ADC + low-pack cut [active]
 ├── sensors/          IMU sample task, gyro bias (sensors::init) [active]
 ├── estimation/       Mahony attitude [active]
-├── flight/           stabilizer, PID, mixer [stub]
+├── flight/           attitude PID, X mixer, 250 Hz stabilizer [active]
 ├── comm/             serial REPL + joystick [active]
 └── safety/           MotorGate arming [active]
 ```

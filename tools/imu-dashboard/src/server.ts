@@ -11,6 +11,12 @@ import {
   type Duties,
 } from "./benchState.ts";
 import { parseImuLine, type ImuSample } from "./parseImu.ts";
+import {
+  isBatteryTelemetry,
+  parseBatteryLine,
+  type BatteryReading,
+  type BatteryState,
+} from "./parseBattery.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.resolve(__dirname, "../public");
@@ -55,7 +61,8 @@ type OutMessage =
       attitude: boolean;
       pulsing: boolean;
       duties: Duties;
-    };
+    }
+  | { type: "battery"; volts: number | null; state: BatteryState };
 
 class PortError extends Error {}
 
@@ -118,6 +125,7 @@ let serial: SerialPort | null = null;
 let status = "starting";
 let lastError = "";
 let bench: BenchSnapshot = initialBench();
+let battery: BatteryReading | null = null;
 let pulseGen = 0;
 let pulseTimer: ReturnType<typeof setTimeout> | null = null;
 let readyWatch: ((text: string) => void) | null = null;
@@ -166,6 +174,11 @@ function broadcastBench() {
 function publishBench(next: BenchSnapshot) {
   bench = next;
   broadcastBench();
+}
+
+function publishBattery(reading: BatteryReading) {
+  battery = reading;
+  broadcast({ type: "battery", volts: reading.volts, state: reading.state });
 }
 
 function clearPulseTimer() {
@@ -286,8 +299,15 @@ function handleLine(line: string) {
     broadcast({ type: "sample", sample: { ...sample, t: Date.now() / 1000 } });
     return;
   }
+  const reading = parseBatteryLine(line);
+  if (reading && isBatteryTelemetry(line)) {
+    // Once a second. Same reason as IMU samples: keep it out of the serial log.
+    publishBattery(reading);
+    return;
+  }
   pushLog(line);
   applySerial(line);
+  if (reading) publishBattery(reading);
   if (line.startsWith("IMU fault") || line.startsWith("IMU recovered")) {
     broadcast({ type: "event", message: line });
   }
@@ -419,6 +439,7 @@ const wss = new WebSocketServer({ server: httpServer, path: "/ws" });
 wss.on("connection", (ws) => {
   const history = logHistory.slice();
   const benchNow = bench;
+  const batteryNow = battery;
   clients.add(ws);
   ws.send(
     JSON.stringify({
@@ -439,6 +460,15 @@ wss.on("connection", (ws) => {
       duties: benchNow.duties,
     } satisfies OutMessage),
   );
+  if (batteryNow) {
+    ws.send(
+      JSON.stringify({
+        type: "battery",
+        volts: batteryNow.volts,
+        state: batteryNow.state,
+      } satisfies OutMessage),
+    );
+  }
   ws.send(JSON.stringify({ type: "log", lines: history, reset: true } satisfies OutMessage));
 
   ws.on("message", (data) => {

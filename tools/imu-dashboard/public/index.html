@@ -27,6 +27,12 @@
       <div><span>pitch</span><strong id="vPitch">—</strong></div>
       <div><span>yaw</span><strong id="vYaw">—</strong></div>
       <div><span>temp</span><strong id="vTemp">—</strong></div>
+      <div class="bat" id="batteryCell">
+        <span>battery</span>
+        <strong id="vBat">—</strong>
+        <em id="vBatState"></em>
+        <div class="bat-meter" aria-hidden="true"><span id="vBatFill"></span></div>
+      </div>
     </section>
 
     <div class="workspace">
@@ -34,7 +40,7 @@
         <article class="drone-card">
           <h2>Airframe</h2>
           <canvas id="droneView" aria-label="Drone attitude, level"></canvas>
-          <p class="hint">Blue roll: right side down is positive. Green pitch: nose up is positive. Amber yaw: nose right is positive. Rotor brightness is commanded duty.</p>
+          <p class="hint">Blue roll: right side down is positive. Green pitch: nose up is positive. Amber yaw: nose right is positive. The corner glyph is pack voltage. Rotor brightness is commanded duty.</p>
         </article>
         <article>
           <h2>Attitude (°)</h2>

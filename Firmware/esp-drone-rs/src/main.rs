@@ -29,17 +29,18 @@ fn main() -> anyhow::Result<()> {
 
     // Take only the peripherals we need and drop the rest before LEDC/GPIO/I2C init
     // to keep main-task stack headroom (debug builds with std are stack-hungry).
-    let (mut status_led, motors, imu_pins, i2c0) = {
+    let (mut status_led, motors, imu_pins, battery_pin, i2c0, adc1) = {
         let peripherals = Peripherals::take()?;
         log::info!("Peripherals claimed");
         let i2c0 = peripherals.i2c0;
+        let adc1 = peripherals.adc1;
         let drone_pins = ActiveBoard::take(peripherals.pins);
-        let (status_led_pin, motor_pins, imu_pins) = drone_pins.split();
+        let (status_led_pin, motor_pins, imu_pins, battery_pin) = drone_pins.split();
         let status_led = PinDriver::output(status_led_pin)?;
         log::info!("Status LED ready");
         let motors = motor_pins.wire(peripherals.ledc)?;
         log::info!("Motor PWM (4x LEDC) ready");
-        (status_led, motors, imu_pins, i2c0)
+        (status_led, motors, imu_pins, battery_pin, i2c0, adc1)
     };
 
     status_led.set_high()?;
@@ -51,8 +52,16 @@ fn main() -> anyhow::Result<()> {
     let gate = MotorGate::new(motors);
     let imu = sensors::init(imu_pins, i2c0)?;
     let attitude = flight::AttitudeService::new(imu.is_some());
+    let (battery, _battery_task) = drivers::power::spawn(battery_pin, adc1, gate.clone(), {
+        let attitude = attitude.clone();
+        move || {
+            let on = attitude.is_enabled();
+            attitude.disable();
+            on
+        }
+    })?;
     let _stabilizer = flight::spawn(gate.clone(), imu.clone(), attitude.clone())?;
-    let _serial_task = comm::spawn_serial(gate, imu, attitude)?;
+    let _serial_task = comm::spawn_serial(gate, imu, attitude, battery)?;
 
     for _ in 0..2 {
         status_led.set_high()?;

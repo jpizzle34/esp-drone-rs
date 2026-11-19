@@ -16,7 +16,7 @@ pub use meta::{
     MotorPinMeta,
 };
 pub use slot::Motor;
-pub use wiring::MotorWiring;
+pub use wiring::{wire_ledc_motors, MotorWiring};
 
 /// PWM frequency used by the C ESP-Drone `motors.c`.
 const PWM_FREQUENCY: Hertz = Hertz(15_000);

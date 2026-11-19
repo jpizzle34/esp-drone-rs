@@ -5,14 +5,14 @@
 //!
 //! GPIO numbers match ESP32-DevKitC and other WROOM-32 clones; silkscreen `D32` = GPIO 32.
 
-use esp_idf_hal::gpio::{Gpio13, Gpio14, Gpio25, Gpio26, Gpio27, Gpio32, Gpio33, Pins};
-use esp_idf_hal::ledc::{config::TimerConfig, LedcDriver, LedcTimerDriver, LEDC};
+use esp_idf_hal::gpio::{Gpio13, Gpio14, Gpio25, Gpio26, Gpio27, Gpio32, Gpio33, Gpio34, Pins};
+use esp_idf_hal::ledc::LEDC;
 
 use crate::board::profile::{BoardPin, BoardProfile, PeripheralPins};
 use crate::drivers::imu::{wire_i2c_bus, ImuWiring, Mpu6050, DEFAULT_ADDR};
 use crate::drivers::motors::{
-    assert_gpio_order, assert_slot_order, assert_table_gpio_order, build_table, MotorMeta,
-    MotorPinMeta, MotorWiring, Motors,
+    assert_gpio_order, assert_slot_order, assert_table_gpio_order, build_table, wire_ledc_motors,
+    MotorMeta, MotorPinMeta, MotorWiring, Motors,
 };
 
 /// Board profile marker — implements [`BoardProfile`] for the Elegoo POC wiring.
@@ -33,6 +33,11 @@ const IMU_SDA: BoardPin = BoardPin {
 const IMU_SCL: BoardPin = BoardPin {
     gpio: 13,
     header: "D13",
+};
+/// 1S pack sense. Input-only ADC1 pin. 10 kΩ / 10 kΩ divider, not the cell itself.
+const BATTERY_SENSE: BoardPin = BoardPin {
+    gpio: 34,
+    header: "D34",
 };
 
 /// M1→M4 for `POC_LEFT_HEADER`. Index order = LEDC ch0→ch3.
@@ -77,17 +82,7 @@ impl MotorWiring for MotorPins {
     const GPIO_ORDER: [u8; 4] = ElegooPoc::MOTOR_GPIO_ORDER;
 
     fn wire(self, ledc: LEDC) -> anyhow::Result<Motors> {
-        let timer_config = TimerConfig::default().frequency(Motors::pwm_frequency());
-        let timer = LedcTimerDriver::new(ledc.timer0, &timer_config)?;
-
-        let drivers = [
-            LedcDriver::new(ledc.channel0, &timer, self.m1)?,
-            LedcDriver::new(ledc.channel1, &timer, self.m2)?,
-            LedcDriver::new(ledc.channel2, &timer, self.m3)?,
-            LedcDriver::new(ledc.channel3, &timer, self.m4)?,
-        ];
-
-        Motors::from_drivers(timer, drivers)
+        wire_ledc_motors(ledc, (self.m1, self.m2, self.m3, self.m4))
     }
 }
 
@@ -103,6 +98,8 @@ pub struct DronePins {
     pub status_led: Gpio27<'static>,
     pub motors: MotorPins,
     pub imu: ImuPins,
+    /// D34 / GPIO34. ADC1, input-only.
+    pub battery: Gpio34<'static>,
 }
 
 impl DronePins {
@@ -119,6 +116,7 @@ impl DronePins {
                 sda: pins.gpio14,
                 scl: pins.gpio13,
             },
+            battery: pins.gpio34,
         }
     }
 }
@@ -137,9 +135,10 @@ impl PeripheralPins for DronePins {
     type MotorPins = MotorPins;
     type StatusLedPin = Gpio27<'static>;
     type ImuPins = ImuPins;
+    type BatteryPin = Gpio34<'static>;
 
-    fn split(self) -> (Gpio27<'static>, MotorPins, ImuPins) {
-        (self.status_led, self.motors, self.imu)
+    fn split(self) -> (Gpio27<'static>, MotorPins, ImuPins, Gpio34<'static>) {
+        (self.status_led, self.motors, self.imu, self.battery)
     }
 }
 
@@ -162,6 +161,10 @@ impl BoardProfile for ElegooPoc {
         (IMU_SDA, IMU_SCL)
     }
 
+    fn battery_sense() -> BoardPin {
+        BATTERY_SENSE
+    }
+
     fn motor_pin_meta() -> &'static [MotorPinMeta; 4] {
         &MOTOR_PIN_META
     }
@@ -175,6 +178,7 @@ impl BoardProfile for ElegooPoc {
         let status = Self::status_led();
 
         log::info!("Board: {} ({})", Self::BOARD_NAME, Self::PIN_PROFILE);
+        let battery = Self::battery_sense();
         log::info!(
             "Status LED: GPIO{} ({}, external) | IMU (I2C): SDA=GPIO{} ({}), SCL=GPIO{} ({})",
             status.gpio,
@@ -183,6 +187,11 @@ impl BoardProfile for ElegooPoc {
             imu_sda.header,
             imu_scl.gpio,
             imu_scl.header,
+        );
+        log::info!(
+            "Battery: GPIO{} ({}) — 1S divider ×2, ADC1",
+            battery.gpio,
+            battery.header,
         );
         for meta in Self::motor_table() {
             log::info!(
@@ -204,6 +213,7 @@ const _: () = {
     assert!(STATUS_LED.gpio == 27);
     assert!(IMU_SDA.gpio == 14);
     assert!(IMU_SCL.gpio == 13);
+    assert!(BATTERY_SENSE.gpio == 34);
     assert_slot_order(&MOTOR_TABLE);
     assert_gpio_order(&ElegooPoc::MOTOR_GPIO_ORDER, &MOTOR_PIN_META);
     assert_table_gpio_order(&MOTOR_TABLE, &ElegooPoc::MOTOR_GPIO_ORDER);
