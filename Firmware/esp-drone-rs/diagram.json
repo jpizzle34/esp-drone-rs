@@ -6,9 +6,12 @@
     {
       "type": "board-esp32-s3-devkitc-1",
       "id": "esp",
-      "top": 120,
-      "left": -20,
-      "attrs": { "flashSize": "4", "serialInterface": "USB_SERIAL_JTAG" }
+      "top": 100,
+      "left": -40,
+      "attrs": {
+        "flashSize": "4",
+        "serialInterface": "USB_SERIAL_JTAG"
+      }
     },
     {
       "type": "wokwi-text",
@@ -16,16 +19,25 @@
       "top": 0,
       "left": 0,
       "attrs": {
-        "text": "ESP-Drone SuperMini — 4× 8520 brushed motors"
+        "text": "ESP-Drone — SuperMini pin map (4× 8520 brushed)"
       }
     },
     {
       "type": "wokwi-text",
       "id": "subtitle",
-      "top": 20,
+      "top": 18,
       "left": 0,
       "attrs": {
-        "text": "SI2300 low-side ×4 · gate tied to GPIO · 1N5819 flyback ×4 · 3.3 V · 15 kHz PWM · X-quad"
+        "text": "Wokwi silhouette: ESP32-S3-DevKitC-1 · pins = Type-C SuperMini · USB Serial/JTAG"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "pin_legend",
+      "top": 40,
+      "left": 0,
+      "attrs": {
+        "text": "SuperMini headers (USB-C ↑): L TX RX 1–7 · R 5V GND 3V3 13→8\nUsed: M4 IO4 · M3 IO5 · M1 IO8 · M2 IO9 · bat IO10 · IMU 11/12 · LED IO13"
       }
     },
     {
@@ -173,12 +185,28 @@
       "attrs": { "color": "orange", "label": "IO13 status" }
     },
     {
+      "type": "wokwi-potentiometer",
+      "id": "pot_bat",
+      "top": 480,
+      "left": -20,
+      "attrs": { "value": "610" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lbl_bat",
+      "top": 460,
+      "left": -20,
+      "attrs": {
+        "text": "bat IO10 · 1S mid (~1.9 V) → pack ~3.8 V\nWokwi stand-in for 10 kΩ / 10 kΩ (dividers ignored)"
+      }
+    },
+    {
       "type": "wokwi-text",
       "id": "pwr_note",
       "top": 580,
       "left": 680,
       "attrs": {
-        "text": "SI2300: GPIO → gate, source → GND, drain → motor −.\nSOT-23: pin 1 gate, pin 2 source, pin 3 drain.\nFlyback: 1N5819 band (cathode) → motor+, anode → drain.\nPOC: 3V3 motor rail. Real: 1S LiPo + common GND."
+        "text": "SI2300: GPIO → gate, source → GND, drain → motor −.\nSOT-23: pin 1 gate, pin 2 source, pin 3 drain.\nFlyback: 1N5819 band (cathode) → motor+, anode → drain.\nPOC: 3V3 motor rail. Real: 1S LiPo + common GND.\nBat: pot on IO10 = divider mid-point (Wokwi ignores R dividers).\nNo SuperMini part in Wokwi yet — draft SVG in boards/esp32s3-supermini/."
       }
     }
   ],
@@ -213,6 +241,10 @@
 
     ["esp:13", "led_status:A", "orange", ["h0"]],
     ["led_status:C", "esp:GND.2", "black", []],
+
+    ["esp:10", "pot_bat:SIG", "purple", ["h0"]],
+    ["esp:3V3.1", "pot_bat:VCC", "red", ["h0"]],
+    ["esp:GND.2", "pot_bat:GND", "black", ["h0"]],
 
     ["esp:11", "imu:SDA", "green", ["h0"]],
     ["esp:12", "imu:SCL", "yellow", ["h0"]],

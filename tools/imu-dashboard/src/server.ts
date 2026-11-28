@@ -398,6 +398,7 @@ async function openSerial() {
   await sleep(300);
   try {
     await writeLine(`imu on ${opts.hz}`);
+    await writeLine("bat on");
     await writeLine("pid");
     setStatus("streaming");
   } catch (err) {
@@ -512,6 +513,7 @@ async function shutdown() {
         await sleep(30);
       }
       await writeLine("imu off");
+      await writeLine("bat off");
       await sleep(50);
       await new Promise<void>((resolve) => serial!.close(() => resolve()));
     }
