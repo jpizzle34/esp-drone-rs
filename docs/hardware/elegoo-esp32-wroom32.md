@@ -1,6 +1,8 @@
 # Elegoo ESP32-WROOM-32
 
-Development board used for the Rust firmware POC: dual-core Xtensa ESP32, CP2102 USB-UART, 30-pin headers.
+**Alternate board** (not the default image). Dual-core Xtensa ESP32, CP2102 USB-UART, 30-pin headers. The default firmware image is the [ESP32-S3 SuperMini](./esp32s3-supermini.md).
+
+To build this profile: set Cargo target to `xtensa-esp32-espidf`, `MCU=esp32` in `.cargo/config.toml`, and pass `--no-default-features --features board-elegoo-poc`.
 
 **Orientation in all diagrams:** USB port at the **bottom**, **VIN** at **bottom-left** of the left header.
 
@@ -37,10 +39,10 @@ Development board used for the Rust firmware POC: dual-core Xtensa ESP32, CP2102
 
 | Profile | Status | Use case |
 |---------|--------|----------|
-| [`POC_LEFT_HEADER`](./poc-left-header-wiring.md) | **Active** | Breadboard POC — all drone wires on left header |
+| [`POC_LEFT_HEADER`](./poc-left-header-wiring.md) | **Alternate** | Breadboard POC — all drone wires on left header |
 | [`ESPLANE_V1`](../../Firmware/esp-drone-rs/src/board/esplane_v1.rs) | Planned | ESP-Drone classic ESP32 drone PCB (mixed headers) |
 
-### POC_LEFT_HEADER (active)
+### POC_LEFT_HEADER (alternate Elegoo image)
 
 | Function | GPIO | Header | Frame corner |
 |----------|------|--------|--------------|
