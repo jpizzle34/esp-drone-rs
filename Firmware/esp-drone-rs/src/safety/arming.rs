@@ -10,6 +10,8 @@ pub enum DisarmReason {
     JoyQuit,
     /// Attitude mode cut output because the IMU sample was stale or the mix could not be applied.
     AttitudeFault,
+    /// Pack voltage fell through the critical threshold, or the divider reading dropped out.
+    Battery,
 }
 
 pub struct Arming {

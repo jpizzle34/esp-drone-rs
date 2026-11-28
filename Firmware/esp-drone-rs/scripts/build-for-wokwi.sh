@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build firmware + custom Wokwi chips for simulation (ESP32 + Rust ESP-IDF).
+# Build firmware + custom Wokwi chips for simulation (ESP32-S3 + Rust ESP-IDF).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -34,5 +34,5 @@ build_chip chips/chip-diode.chip.c chips/chip-diode.chip.wasm || true
 bash scripts/build.sh debug
 echo ""
 echo "Wokwi: open this folder in VS Code, then run 'Wokwi: Start Simulator'"
-echo "  ELF: target/xtensa-esp32-espidf/debug/esp-drone-rs"
+echo "  ELF: target/xtensa-esp32s3-espidf/debug/esp-drone-rs"
 echo "  Chips: si2300, dc-motor, chip-diode (see wokwi.toml [[chip]])"

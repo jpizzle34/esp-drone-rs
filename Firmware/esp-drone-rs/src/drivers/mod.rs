@@ -5,7 +5,7 @@
 //!   mod.rs          — this file; re-exports active drivers
 //!   motors/         — brushed motor PWM (LEDC), bench tests  [active]
 //!   imu/            — MPU6050 I2C + [`ImuWiring`]                 [active]
-//!   power/          — battery voltage / current                [stub]
+//!   power/          — 1S battery voltage and low-pack cut      [active]
 //!
 //! Higher layers (not drivers):
 //!   sensors/        — sample tasks, calibration [active: IMU 250 Hz + gyro bias]

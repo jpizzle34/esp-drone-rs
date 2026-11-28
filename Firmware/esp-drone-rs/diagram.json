@@ -4,11 +4,11 @@
   "author": "Co-Create ESP-FLY",
   "parts": [
     {
-      "type": "board-esp32-devkit-c-v4",
+      "type": "board-esp32-s3-devkitc-1",
       "id": "esp",
       "top": 120,
       "left": -20,
-      "attrs": { "flashSize": "4" }
+      "attrs": { "flashSize": "4", "serialInterface": "USB_SERIAL_JTAG" }
     },
     {
       "type": "wokwi-text",
@@ -16,7 +16,7 @@
       "top": 0,
       "left": 0,
       "attrs": {
-        "text": "ESP-Drone POC — 4× 8520 brushed motors (POC_LEFT_HEADER)"
+        "text": "ESP-Drone SuperMini — 4× 8520 brushed motors"
       }
     },
     {
@@ -128,28 +128,28 @@
       "id": "lbl_m1",
       "top": 60,
       "left": 680,
-      "attrs": { "text": "M1 FR · D32 · GPIO32" }
+      "attrs": { "text": "M1 FR · IO8" }
     },
     {
       "type": "wokwi-text",
       "id": "lbl_m2",
       "top": 180,
       "left": 680,
-      "attrs": { "text": "M2 BR · D33 · GPIO33" }
+      "attrs": { "text": "M2 BR · IO9" }
     },
     {
       "type": "wokwi-text",
       "id": "lbl_m3",
       "top": 300,
       "left": 680,
-      "attrs": { "text": "M3 BL · D25 · GPIO25" }
+      "attrs": { "text": "M3 BL · IO5" }
     },
     {
       "type": "wokwi-text",
       "id": "lbl_m4",
       "top": 420,
       "left": 680,
-      "attrs": { "text": "M4 FL · D26 · GPIO26" }
+      "attrs": { "text": "M4 FL · IO4" }
     },
     {
       "type": "wokwi-mpu6050",
@@ -163,14 +163,14 @@
       "id": "lbl_imu",
       "top": 560,
       "left": 320,
-      "attrs": { "text": "MPU6050 · SDA D14 · SCL D13" }
+      "attrs": { "text": "MPU6050 · SDA IO11 · SCL IO12" }
     },
     {
       "type": "wokwi-led",
       "id": "led_status",
       "top": 580,
       "left": 120,
-      "attrs": { "color": "orange", "label": "D27 status" }
+      "attrs": { "color": "orange", "label": "IO13 status" }
     },
     {
       "type": "wokwi-text",
@@ -183,43 +183,40 @@
     }
   ],
   "connections": [
-    ["esp:TX", "$serialMonitor:RX", "", []],
-    ["esp:RX", "$serialMonitor:TX", "", []],
-
-    ["esp:32", "q_m1:GATE", "red", ["h0"]],
-    ["esp:3V3", "motor_m1:V+", "red", ["h0"]],
+    ["esp:8", "q_m1:GATE", "red", ["h0"]],
+    ["esp:3V3.1", "motor_m1:V+", "red", ["h0"]],
     ["motor_m1:V+", "d_m1:CATHODE", "red", []],
     ["d_m1:ANODE", "q_m1:DRAIN", "green", []],
     ["motor_m1:V-", "q_m1:DRAIN", "green", []],
     ["q_m1:SOURCE", "esp:GND.2", "black", []],
 
-    ["esp:33", "q_m2:GATE", "green", ["h0"]],
-    ["esp:3V3", "motor_m2:V+", "red", ["h0"]],
+    ["esp:9", "q_m2:GATE", "green", ["h0"]],
+    ["esp:3V3.1", "motor_m2:V+", "red", ["h0"]],
     ["motor_m2:V+", "d_m2:CATHODE", "red", []],
     ["d_m2:ANODE", "q_m2:DRAIN", "green", []],
     ["motor_m2:V-", "q_m2:DRAIN", "green", []],
     ["q_m2:SOURCE", "esp:GND.2", "black", []],
 
-    ["esp:25", "q_m3:GATE", "blue", ["h0"]],
-    ["esp:3V3", "motor_m3:V+", "red", ["h0"]],
+    ["esp:5", "q_m3:GATE", "blue", ["h0"]],
+    ["esp:3V3.1", "motor_m3:V+", "red", ["h0"]],
     ["motor_m3:V+", "d_m3:CATHODE", "red", []],
     ["d_m3:ANODE", "q_m3:DRAIN", "green", []],
     ["motor_m3:V-", "q_m3:DRAIN", "green", []],
     ["q_m3:SOURCE", "esp:GND.2", "black", []],
 
-    ["esp:26", "q_m4:GATE", "gold", ["h0"]],
-    ["esp:3V3", "motor_m4:V+", "red", ["h0"]],
+    ["esp:4", "q_m4:GATE", "gold", ["h0"]],
+    ["esp:3V3.1", "motor_m4:V+", "red", ["h0"]],
     ["motor_m4:V+", "d_m4:CATHODE", "red", []],
     ["d_m4:ANODE", "q_m4:DRAIN", "green", []],
     ["motor_m4:V-", "q_m4:DRAIN", "green", []],
     ["q_m4:SOURCE", "esp:GND.2", "black", []],
 
-    ["esp:27", "led_status:A", "orange", ["h0"]],
+    ["esp:13", "led_status:A", "orange", ["h0"]],
     ["led_status:C", "esp:GND.2", "black", []],
 
-    ["esp:14", "imu:SDA", "green", ["h0"]],
-    ["esp:13", "imu:SCL", "yellow", ["h0"]],
-    ["esp:3V3", "imu:VCC", "red", ["h0"]],
+    ["esp:11", "imu:SDA", "green", ["h0"]],
+    ["esp:12", "imu:SCL", "yellow", ["h0"]],
+    ["esp:3V3.1", "imu:VCC", "red", ["h0"]],
     ["esp:GND.2", "imu:GND", "black", ["h0"]]
   ],
   "serialMonitor": {

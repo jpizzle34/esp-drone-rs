@@ -51,8 +51,9 @@ Development board used for the Rust firmware POC: dual-core Xtensa ESP32, CP2102
 | Motor M2 | 33 | D33 | LEDC PWM — **back-right** |
 | Motor M3 | 25 | D25 | LEDC PWM — **back-left** |
 | Motor M4 | 26 | D26 | LEDC PWM — **front-left** |
+| Battery sense | 34 | D34 | 1S divider, ADC1 input-only |
 
-In Rust firmware, GPIO claiming for this profile goes through [`BoardProfile::take`](../../Firmware/esp-drone-rs/src/board/profile.rs) into [`DronePins`](../../Firmware/esp-drone-rs/src/board/elegoo_esp32_wroom32.rs), then [`PeripheralPins::split`](../../Firmware/esp-drone-rs/src/board/profile.rs) into `MotorPins`, `ImuPins`, and the status LED. Each bundle wires via [`MotorWiring`](../../Firmware/esp-drone-rs/src/drivers/motors/wiring.rs) / [`ImuWiring`](../../Firmware/esp-drone-rs/src/drivers/imu/wiring.rs).
+In Rust firmware, GPIO claiming for this profile goes through [`BoardProfile::take`](../../Firmware/esp-drone-rs/src/board/profile.rs) into [`DronePins`](../../Firmware/esp-drone-rs/src/board/elegoo_esp32_wroom32.rs), then [`PeripheralPins::split`](../../Firmware/esp-drone-rs/src/board/profile.rs) into `MotorPins`, `ImuPins`, the status LED, and the battery pin. Motor and IMU bundles wire via [`MotorWiring`](../../Firmware/esp-drone-rs/src/drivers/motors/wiring.rs) / [`ImuWiring`](../../Firmware/esp-drone-rs/src/drivers/imu/wiring.rs). The battery divider is read by [`drivers::power`](../../Firmware/esp-drone-rs/src/drivers/power/mod.rs).
 
 ### ESPLANE_V1 (planned — `board-esplane-v1` feature)
 

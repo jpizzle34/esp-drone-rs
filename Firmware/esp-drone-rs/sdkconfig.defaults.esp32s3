@@ -1,0 +1,7 @@
+# ESP32-S3 (Xtensa LX7). Loaded only when MCU=esp32s3.
+# Flash size stays in sdkconfig.defaults (4 MB) until the SuperMini part is confirmed.
+# Console is the native USB-C Serial/JTAG port (GPIO 19/20), not a CP2102.
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ=240
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+# CONFIG_ESP_CONSOLE_UART_DEFAULT is not set
