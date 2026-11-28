@@ -42,9 +42,9 @@ Connect **one LED** per motor pin, cathode straight to GND. Default SuperMini ma
 
 | Step | Motor | GPIO | Header | Frame corner | LED should glow |
 |------|-------|------|--------|--------------|-----------------|
-| 1 | M1 | 8 | IO8 | Front-right | alone |
-| 2 | M2 | 9 | IO9 | Back-right | alone |
-| 3 | M3 | 5 | IO5 | Back-left | alone |
+| 1 | M1 | 5 | IO5 | Front-right | alone |
+| 2 | M2 | 8 | IO8 | Back-right | alone |
+| 3 | M3 | 9 | IO9 | Back-left | alone |
 | 4 | M4 | 4 | IO4 | Front-left | alone |
 
 Optional: **IO13** status LED — blinks during boot, then 500 ms heartbeat.
@@ -71,7 +71,7 @@ When `run_bench_test(..., BenchMode::Led)` is enabled on boot:
 2. Status LED — one short blink (test starting).
 3. **Motor test** — each motor pin ~**800 ms ON** at ~**30% PWM**, **400 ms** off before next step.
 4. Serial log for each step, e.g.  
-   `Step 1/4: M1 GPIO8 (IO8) — front-right`
+   `Step 1/4: M1 GPIO5 (IO5) — front-right`
 5. Status LED — two short blinks (test done).
 6. Serial REPL or heartbeat depending on `main.rs` wiring.
 

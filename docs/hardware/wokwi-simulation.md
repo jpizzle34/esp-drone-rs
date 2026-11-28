@@ -52,9 +52,9 @@ SOT-23 pin order, marking facing you: pin 1 gate, pin 2 source, pin 3 drain. The
 
 | Motor | GPIO | Header | Frame corner | Wokwi part |
 |-------|------|--------|--------------|------------|
-| M1 | 8 | IO8 | Front-right | `motor_m1` |
-| M2 | 9 | IO9 | Back-right | `motor_m2` |
-| M3 | 5 | IO5 | Back-left | `motor_m3` |
+| M1 | 5 | IO5 | Front-right | `motor_m1` |
+| M2 | 8 | IO8 | Back-right | `motor_m2` |
+| M3 | 9 | IO9 | Back-left | `motor_m3` |
 | M4 | 4 | IO4 | Front-left | `motor_m4` |
 | Status | 13 | IO13 | — | Orange LED, cathode to GND |
 | Battery | 10 | IO10 | — | Potentiometer SIG (÷2 mid-point stand-in) |

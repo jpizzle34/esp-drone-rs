@@ -36,21 +36,21 @@
       "id": "led_m1",
       "top": 60,
       "left": 340,
-      "attrs": { "color": "red", "label": "M1 FR IO8" }
+      "attrs": { "color": "red", "label": "M1 FR IO5" }
     },
     {
       "type": "wokwi-led",
       "id": "led_m2",
       "top": 140,
       "left": 340,
-      "attrs": { "color": "green", "label": "M2 BR IO9" }
+      "attrs": { "color": "green", "label": "M2 BR IO8" }
     },
     {
       "type": "wokwi-led",
       "id": "led_m3",
       "top": 220,
       "left": 340,
-      "attrs": { "color": "blue", "label": "M3 BL IO5" }
+      "attrs": { "color": "blue", "label": "M3 BL IO9" }
     },
     {
       "type": "wokwi-led",
@@ -84,11 +84,11 @@
     }
   ],
   "connections": [
-    ["esp:8", "led_m1:A", "red", ["h0"]],
+    ["esp:5", "led_m1:A", "red", ["h0"]],
     ["led_m1:C", "esp:GND.2", "black", []],
-    ["esp:9", "led_m2:A", "green", ["h0"]],
+    ["esp:8", "led_m2:A", "green", ["h0"]],
     ["led_m2:C", "esp:GND.2", "black", []],
-    ["esp:5", "led_m3:A", "blue", ["h0"]],
+    ["esp:9", "led_m3:A", "blue", ["h0"]],
     ["led_m3:C", "esp:GND.2", "black", []],
     ["esp:4", "led_m4:A", "yellow", ["h0"]],
     ["led_m4:C", "esp:GND.2", "black", []],

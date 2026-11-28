@@ -176,7 +176,7 @@ You should see serial logs, a `>` prompt, and motors respond to commands (e.g. `
 
 ### Hardware (default — SuperMini)
 
-Default board: **ESP32-S3 Type-C SuperMini** (`board-esp32s3-supermini`). Left motors **IO4 / IO5**, right motors **IO8 / IO9**, MPU-6050 **IO11 / IO12**, battery sense **IO10**, status LED **IO13**. Console and flash use the **USB-C** port (USB Serial/JTAG). See [docs/hardware/esp32s3-supermini.md](docs/hardware/esp32s3-supermini.md).
+Default board: **ESP32-S3 Type-C SuperMini** (`board-esp32s3-supermini`). Motors M1–M4 **IO5 / IO8 / IO9 / IO4**, MPU-6050 **IO11 / IO12**, battery sense **IO10**, status LED **IO13**. Console and flash use the **USB-C** port (USB Serial/JTAG). See [docs/hardware/esp32s3-supermini.md](docs/hardware/esp32s3-supermini.md).
 
 The Elegoo ESP32-WROOM-32 profile (`board-elegoo-poc`) remains in the tree. To build it, set the Cargo target to `xtensa-esp32-espidf`, `MCU=esp32`, and `--no-default-features --features board-elegoo-poc` — details in [elegoo-esp32-wroom32.md](docs/hardware/elegoo-esp32-wroom32.md).
 
