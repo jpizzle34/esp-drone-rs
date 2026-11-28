@@ -118,7 +118,7 @@ h2 {
 
 .readout {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.6rem;
   margin-bottom: 1rem;
 }
@@ -141,6 +141,70 @@ h2 {
 .readout strong {
   font-size: 1.25rem;
   font-variant-numeric: tabular-nums;
+}
+
+.readout em {
+  display: block;
+  min-height: 1em;
+  margin-top: 0.15rem;
+  font-style: normal;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.bat-meter {
+  height: 0.35rem;
+  margin-top: 0.45rem;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.readout .bat-meter span {
+  height: 100%;
+  width: 0%;
+  padding: 0;
+  letter-spacing: 0;
+  text-transform: none;
+  background: var(--muted);
+}
+
+.readout .bat.ok strong,
+.readout .bat.ok em {
+  color: var(--accent);
+}
+
+.readout .bat.ok .bat-meter span {
+  background: var(--accent);
+}
+
+.readout .bat.low strong,
+.readout .bat.low em {
+  color: var(--warn);
+}
+
+.readout .bat.low .bat-meter span {
+  background: var(--warn);
+}
+
+.readout .bat.critical strong,
+.readout .bat.critical em {
+  color: var(--bad);
+}
+
+.readout .bat.critical .bat-meter span {
+  background: var(--bad);
+}
+
+.readout .bat.unwired strong,
+.readout .bat.unwired em {
+  color: var(--muted);
+}
+
+.readout .bat.unwired .bat-meter span {
+  background: var(--muted);
 }
 
 .workspace {

@@ -1,0 +1,4 @@
+# Original ESP32 (Xtensa LX6), including the Elegoo ESP32-WROOM-32.
+# Loaded when MCU=esp32. See .cargo/config.toml.
+CONFIG_ESP32_DEFAULT_CPU_FREQ_240=y
+CONFIG_ESP32_DEFAULT_CPU_FREQ_MHZ=240

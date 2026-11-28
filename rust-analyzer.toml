@@ -2,12 +2,13 @@
 linkedProjects = ["Firmware/esp-drone-rs/Cargo.toml"]
 
 [cargo]
-target = "xtensa-esp32-espidf"
+target = "xtensa-esp32s3-espidf"
+features = ["board-esp32s3-supermini"]
 extraArgs = ["-Zbuild-std=std,panic_abort"]
 
 [cargo.extraEnv]
 RUSTUP_TOOLCHAIN = "esp"
-MCU = "esp32"
+MCU = "esp32s3"
 ESP_IDF_VERSION = "v5.5.3"
 ESP_IDF_TOOLS_INSTALL_DIR = "workspace"
 

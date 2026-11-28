@@ -29,7 +29,7 @@ Co-Create_ESP-FLY/          ← clone the repo here (any folder name is fine)
 │   │   ├── src/
 │   │   │   ├── main.rs     ← composition root (boot, serial REPL, IMU, idle loop)
 │   │   │   ├── board/      ← pin profiles ([`BoardProfile`](Firmware/esp-drone-rs/src/board/profile.rs), [`PeripheralPins`](Firmware/esp-drone-rs/src/board/profile.rs))
-│   │   │   ├── drivers/    ← hardware drivers (motors + IMU active; power stub)
+│   │   │   ├── drivers/    ← hardware drivers (motors, IMU, 1S battery sense)
 │   │   │   ├── sensors/    ← IMU sample task (active)
 │   │   │   ├── estimation/ ← Mahony attitude (gyro + accel)
 │   │   │   ├── flight/     ← attitude PID, X mixer, 250 Hz stabilizer
@@ -132,7 +132,7 @@ The first build is slow (often **15–30+ minutes**): it downloads ESP-IDF **v5.
 On success you will have:
 
 ```
-target/xtensa-esp32-espidf/release/esp-drone-rs
+target/xtensa-esp32s3-espidf/release/esp-drone-rs
 ```
 
 That ELF is the firmware binary. `./scripts/build.sh` defaults to **release**; use `./scripts/build.sh debug` for a debug build.
@@ -176,7 +176,7 @@ You should see serial logs, a `>` prompt, and motors respond to commands (e.g. `
 
 ### Hardware (current POC)
 
-Development target: **Elegoo ESP32-WROOM-32** with the `POC_LEFT_HEADER` pin profile — motors on **D32, D33, D25, D26**, status LED on **D27**. See [docs/hardware/elegoo-esp32-wroom32.md](docs/hardware/elegoo-esp32-wroom32.md) and [docs/hardware/poc-left-header-wiring.md](docs/hardware/poc-left-header-wiring.md).
+Development target: **ESP32-S3 Type-C SuperMini**. Left motors are IO4 and IO5, right motors are IO8 and IO9, the MPU-6050 is IO11 and IO12, and the status LED is IO13. See [docs/hardware/esp32s3-supermini.md](docs/hardware/esp32s3-supermini.md).
 
 Connect the board over USB. On Linux/WSL2, your user usually needs access to the serial port:
 
@@ -337,7 +337,7 @@ More Wokwi-specific issues: [docs/hardware/wokwi-simulation.md](docs/hardware/wo
 | [`board/`](Firmware/esp-drone-rs/src/board/) | Active | [`BoardProfile`](Firmware/esp-drone-rs/src/board/profile.rs) + [`PeripheralPins`](Firmware/esp-drone-rs/src/board/profile.rs); Elegoo POC active, ESPLANE_V1 planned |
 | [`drivers/motors/`](Firmware/esp-drone-rs/src/drivers/motors/) | Active | LEDC PWM, [`MotorWiring`](Firmware/esp-drone-rs/src/drivers/motors/wiring.rs), optional bench tests |
 | [`drivers/imu/`](Firmware/esp-drone-rs/src/drivers/imu/) | Active | MPU-6050 I2C, [`ImuWiring`](Firmware/esp-drone-rs/src/drivers/imu/wiring.rs) |
-| [`drivers/power/`](Firmware/esp-drone-rs/src/drivers/power/) | Stub | Battery ADC |
+| [`drivers/power/`](Firmware/esp-drone-rs/src/drivers/power/) | Active | 1S battery voltage on D34 and low-pack cut |
 | [`sensors/`](Firmware/esp-drone-rs/src/sensors/) | Active | IMU sample task, gyro bias, Mahony (`sensors::init`) |
 | [`estimation/`](Firmware/esp-drone-rs/src/estimation/) | Active | Mahony attitude (gyro + accel) |
 | [`flight/`](Firmware/esp-drone-rs/src/flight/) | Active | Attitude PID, X-quad mixer, 250 Hz stabilizer (`att on`) |

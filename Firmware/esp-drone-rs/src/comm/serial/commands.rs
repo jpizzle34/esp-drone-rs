@@ -6,6 +6,7 @@ use esp_idf_hal::delay::FreeRtos;
 
 use crate::board::{ActiveBoard, BoardProfile};
 use crate::drivers::motors::Motor;
+use crate::drivers::power::BatteryService;
 use crate::flight::AttitudeService;
 use crate::safety::{DisarmReason, MotorGate};
 use crate::sensors::{ImuService, DEFAULT_STREAM_HZ};
@@ -29,6 +30,7 @@ Commands:
   imu on [hz]                Stream IMU (default 10 Hz, max 100 Hz)
   imu off                    Stop IMU stream
   imu cal                    Re-zero gyro bias (keep the board still)
+  bat                        Battery voltage
   att                        Attitude-mode setpoints, measured attitude, duties
   att on                     Angle mode (armed). Holds level and current yaw, thrust 0
   att off                    Leave angle mode — motors stop, stay armed
@@ -57,6 +59,7 @@ pub fn handle_line(
     gate: &Arc<MotorGate>,
     imu: Option<&ImuService>,
     attitude: &AttitudeService,
+    battery: &BatteryService,
 ) -> CommandAction {
     let line = line.trim();
     if line.is_empty() {
@@ -66,7 +69,7 @@ pub fn handle_line(
     let parts: Vec<&str> = line.split_whitespace().collect();
     let (result, action) = match parts.as_slice() {
         ["help"] | ["?"] => (Ok(HELP.to_string()), CommandAction::None),
-        ["arm"] => (cmd_arm(gate), CommandAction::None),
+        ["arm"] => (cmd_arm(gate, battery), CommandAction::None),
         ["disarm"] => (
             cmd_disarm(gate, attitude, DisarmReason::Command),
             CommandAction::None,
@@ -118,6 +121,10 @@ pub fn handle_line(
         },
         ["imu", "off"] => (imu_set_stream(imu, false, None), CommandAction::None),
         ["imu", "cal"] => (imu_cal(imu), CommandAction::None),
+        ["bat"] => (
+            Ok(battery.format_status(ActiveBoard::battery_sense().header)),
+            CommandAction::None,
+        ),
         ["att"] => (Ok(attitude.status_line()), CommandAction::None),
         ["att", "on"] => (att_on(gate, imu, attitude), CommandAction::None),
         ["att", "off"] => (att_off(gate, attitude), CommandAction::None),
@@ -151,7 +158,8 @@ pub fn handle_line(
     action
 }
 
-fn cmd_arm(gate: &Arc<MotorGate>) -> Result<String, String> {
+fn cmd_arm(gate: &Arc<MotorGate>, battery: &BatteryService) -> Result<String, String> {
+    battery.blocks_arm()?;
     gate.arm(ActiveBoard::motor_table())?;
     Ok("OK armed — motor output enabled".to_string())
 }

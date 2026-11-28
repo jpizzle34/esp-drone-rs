@@ -1,3 +1,4 @@
+import { batteryPercent, type BatteryState } from "../src/parseBattery.ts";
 import { mountDrone } from "./droneScene.ts";
 import {
   PID_DEFAULTS,
@@ -35,6 +36,12 @@ type BenchMsg = {
   duties: number[];
 };
 
+type BatteryMsg = {
+  type: "battery";
+  volts: number | null;
+  state: BatteryState;
+};
+
 type InMessage =
   | {
       type: "status";
@@ -46,7 +53,8 @@ type InMessage =
   | { type: "sample"; sample: ImuSample }
   | { type: "event"; message: string }
   | { type: "log"; lines: LogLine[]; reset?: boolean }
-  | BenchMsg;
+  | BenchMsg
+  | BatteryMsg;
 
 // Chart.js UMD attaches to window; ES modules need an explicit read.
 const Chart = (globalThis as unknown as { Chart: any }).Chart;
@@ -121,6 +129,10 @@ const vRoll = document.querySelector("#vRoll") as HTMLElement;
 const vPitch = document.querySelector("#vPitch") as HTMLElement;
 const vYaw = document.querySelector("#vYaw") as HTMLElement;
 const vTemp = document.querySelector("#vTemp") as HTMLElement;
+const vBat = document.querySelector("#vBat") as HTMLElement;
+const vBatState = document.querySelector("#vBatState") as HTMLElement;
+const vBatFill = document.querySelector("#vBatFill") as HTMLElement;
+const batteryCell = document.querySelector("#batteryCell") as HTMLElement;
 
 const bars = [0, 1, 2, 3].map(
   (i) => document.querySelector(`[data-bar="${i}"]`) as HTMLElement,
@@ -256,6 +268,19 @@ function onSample(sample: ImuSample) {
   vYaw.textContent = `${sample.yaw.toFixed(1)}°`;
   vTemp.textContent = `${sample.temp.toFixed(1)}°C`;
   drone.setAttitude(sample.roll, sample.pitch, sample.yaw);
+}
+
+function onBattery(msg: BatteryMsg) {
+  batteryCell.classList.remove("ok", "low", "critical", "unwired");
+  batteryCell.classList.add(msg.state);
+  vBat.textContent = msg.volts === null ? "—" : `${msg.volts.toFixed(2)} V`;
+  vBatState.textContent = msg.state;
+  if (msg.state === "unwired" || msg.volts === null) {
+    vBatFill.style.width = "0%";
+  } else {
+    vBatFill.style.width = `${batteryPercent(msg.volts)}%`;
+  }
+  drone.setBattery(msg.volts, msg.state);
 }
 
 function setStatus(msg: Extract<InMessage, { type: "status" }>) {
@@ -619,6 +644,8 @@ function connect() {
       onLog(msg);
     } else if (msg.type === "bench") {
       applyBench(msg);
+    } else if (msg.type === "battery") {
+      onBattery(msg);
     }
   };
   ws.onclose = () => {

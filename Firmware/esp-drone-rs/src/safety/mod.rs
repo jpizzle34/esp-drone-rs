@@ -1,4 +1,4 @@
-//! Cross-cutting safety — arming gate, watchdog, link-loss failsafe.
+//! Cross-cutting safety — arming gate. The stabilizer and the battery monitor disarm through [`MotorGate`].
 //!
 //! ```text
 //! safety/
