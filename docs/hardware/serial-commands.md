@@ -14,10 +14,10 @@ Used by:
 After reset the firmware boots **disarmed** — motors stay off until `arm`. Boot sequence:
 
 1. Pin map log
-2. **D27** status LED — one short blink
+2. Status LED — one short blink (**IO13** on SuperMini; **D27** on Elegoo)
 3. Motor PWM + IMU init (motors **off**)
 4. Serial REPL starts (`Serial command task ready — disarmed; type 'help'`)
-5. **D27** — two quick blinks, then 500 ms heartbeat
+5. Status LED — two quick blinks, then 500 ms heartbeat
 
 The IMU samples at **250 Hz** in the background (Mahony roll/pitch/yaw in the chip frame). Lines **do not print** until `imu on`. Gyro bias is averaged at boot — leave the board still for about a second after reset. Yaw has no magnetometer and will drift. `imu cal` repeats the bias average and re-aligns roll/pitch to gravity. Bad I2C / all-zero samples are rejected: fusion and the last good attitude are held until the sensor recovers.
 
@@ -52,7 +52,9 @@ The IMU samples at **250 Hz** in the background (Mahony roll/pitch/yaw in the ch
 | `imu on <hz>` | Stream IMU at **1–100 Hz** |
 | `imu off` | Stop IMU stream |
 | `imu cal` | Re-zero gyro bias — keep the board still (~1 s) |
-| `bat` | Battery voltage on D34 |
+| `bat` | Battery voltage (IO10 SuperMini / D34 Elegoo) |
+| `bat on` | 1 Hz `bat 3.92V ok` telemetry (off by default; dashboard sends this) |
+| `bat off` | Stop 1 Hz battery telemetry |
 | `att` | Attitude-mode setpoints, measured attitude, and last duties |
 | `att on` | Angle mode (**armed**). Holds level and the current yaw, thrust **0** |
 | `att off` | Leave angle mode — motors stop, **stay armed** |
@@ -69,19 +71,19 @@ IMU lines use plain `println!` (no log prefix) while streaming so the monitor st
 
 ## Battery (`bat`)
 
-1S pack voltage on **D34 / GPIO34**, through a 10 kΩ / 10 kΩ divider (pack volts = pin volts × 2) and 100 nF to GND. See [poc-left-header-wiring.md](./poc-left-header-wiring.md).
+1S pack voltage through a 10 kΩ / 10 kΩ divider (pack volts = pin volts × 2) and 100 nF to GND. Default SuperMini pin: **IO10 / GPIO10** — [esp32s3-supermini.md](./esp32s3-supermini.md). Elegoo alternate: **D34 / GPIO34** — [poc-left-header-wiring.md](./poc-left-header-wiring.md).
 
-The guard stays off until the reading is stable inside the 1S window for about a second. An open pin does not disarm the bench, and `arm` still works.
+The guard stays off until the reading is stable inside the 1S window for about a second. An open pin does not disarm the bench, and `arm` still works. The latch window allows up to about **1.0 V** peak-to-peak (Wokwi ADC wander); a floating pin near **0 V** still counts as no pack.
 
-Once a second, while a sample exists, the firmware also prints `bat 3.92V ok` for the dashboard. Those lines use that exact form: volts with two digits and no space before `V`, then `ok`, `low`, `critical`, or `unwired`.
+`bat` answers on demand. The 1 Hz `bat 3.92V ok` line is **off by default** — same idea as `imu on` / `imu off`. Use `bat on` for the IMU dashboard (the dashboard sends that on connect); `bat off` stops it. Telemetry lines use that exact form: volts with two digits and no space before `V`, then `ok`, `low`, `critical`, or `unwired`.
 
 | Reading | What happens |
 |---------|----------------|
-| No stable pack | `OK battery 0.02 V — no pack (D34)`. Motors are not touched |
+| No stable pack | `OK battery 0.02 V — no pack (IO10)` on SuperMini (header name follows the board). Motors are not touched |
 | Pack detected | `battery 3.92 V — pack detected`, then `bat` prints `OK battery 3.92 V` |
 | Below **3.20 V** | `battery low — 3.15 V`. Motors keep running |
 | Below **3.00 V** | `arm` is refused. If already armed, motors cut after **5 s**: `OK disarmed — battery 2.95 V` |
-| Pack unplugged, or the reading leaves 2.50–4.60 V | Cut after about **0.5 s**: `OK disarmed — battery unplugged` |
+| Pack unplugged, or the reading leaves 2.50–5.20 V | Cut after about **0.5 s**: `OK disarmed — battery unplugged` |
 | Recovers to **3.30 V** | Arming is allowed again |
 
 `imu cal` and attitude mode are unchanged. A battery cut also leaves attitude mode, same as `disarm`.

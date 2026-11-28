@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="18mm" height="24.576mm" viewBox="0 0 18 24.576" role="img">
+  <title>ESP32-S3 Type-C SuperMini</title>
+  <desc>Simplified SuperMini silhouette for a future Wokwi board part. USB-C at top; dual 9-pin headers.</desc>
+
+  <!-- PCB -->
+  <rect x="0.4" y="0.4" width="17.2" height="23.776" rx="1.2" fill="#1a1a1a" stroke="#333" stroke-width="0.15"/>
+
+  <!-- USB-C receptacle (top) -->
+  <rect x="5.2" y="0.15" width="7.6" height="2.6" rx="0.9" fill="#2a2a2a" stroke="#888" stroke-width="0.12"/>
+  <rect x="5.7" y="0.55" width="6.6" height="1.5" rx="0.55" fill="#111" stroke="#666" stroke-width="0.08"/>
+  <text x="9" y="3.55" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="0.85" fill="#ccc">USB-C</text>
+
+  <!-- RF / antenna area -->
+  <rect x="2.2" y="4.2" width="13.6" height="3.2" rx="0.3" fill="#222" stroke="#444" stroke-width="0.1"/>
+  <text x="9" y="6.15" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="0.9" fill="#e8e8e8">ESP32-S3</text>
+
+  <!-- Module / chip body -->
+  <rect x="4.5" y="8.0" width="9" height="7.5" rx="0.35" fill="#3a3a3a" stroke="#666" stroke-width="0.1"/>
+  <text x="9" y="12.1" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="0.75" fill="#bbb">SuperMini</text>
+
+  <!-- Buttons -->
+  <circle cx="5.2" cy="17.2" r="0.85" fill="#555" stroke="#888" stroke-width="0.08"/>
+  <circle cx="12.8" cy="17.2" r="0.85" fill="#555" stroke="#888" stroke-width="0.08"/>
+  <text x="5.2" y="18.95" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="0.65" fill="#999">BOOT</text>
+  <text x="12.8" y="18.95" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="0.65" fill="#999">RST</text>
+
+  <!-- Header pads (visual only; pin hitboxes come from board.json) -->
+  <!-- Left column -->
+  <g fill="#c9a46c" stroke="#8a7040" stroke-width="0.05">
+    <circle cx="1.462" cy="3.238" r="0.55"/><circle cx="1.462" cy="5.778" r="0.55"/>
+    <circle cx="1.462" cy="8.318" r="0.55"/><circle cx="1.462" cy="10.858" r="0.55"/>
+    <circle cx="1.462" cy="13.398" r="0.55"/><circle cx="1.462" cy="15.938" r="0.55"/>
+    <circle cx="1.462" cy="18.478" r="0.55"/><circle cx="1.462" cy="21.018" r="0.55"/>
+    <circle cx="1.462" cy="23.558" r="0.55"/>
+  </g>
+  <!-- Right column -->
+  <g fill="#c9a46c" stroke="#8a7040" stroke-width="0.05">
+    <circle cx="16.702" cy="3.238" r="0.55"/><circle cx="16.702" cy="5.778" r="0.55"/>
+    <circle cx="16.702" cy="8.318" r="0.55"/><circle cx="16.702" cy="10.858" r="0.55"/>
+    <circle cx="16.702" cy="13.398" r="0.55"/><circle cx="16.702" cy="15.938" r="0.55"/>
+    <circle cx="16.702" cy="18.478" r="0.55"/><circle cx="16.702" cy="21.018" r="0.55"/>
+    <circle cx="16.702" cy="23.558" r="0.55"/>
+  </g>
+
+  <!-- Silkscreen pin hints (tiny) -->
+  <g font-family="DejaVu Sans, Arial, sans-serif" font-size="0.55" fill="#888">
+    <text x="2.3" y="3.4">TX</text><text x="2.3" y="5.94">RX</text>
+    <text x="2.3" y="8.48">1</text><text x="2.3" y="11.02">2</text>
+    <text x="2.3" y="13.56">3</text><text x="2.3" y="16.1">4</text>
+    <text x="2.3" y="18.64">5</text><text x="2.3" y="21.18">6</text>
+    <text x="2.3" y="23.72">7</text>
+    <text x="14.55" y="3.4" text-anchor="end">5V</text>
+    <text x="14.55" y="5.94" text-anchor="end">GND</text>
+    <text x="14.55" y="8.48" text-anchor="end">3V3</text>
+    <text x="14.55" y="11.02" text-anchor="end">13</text>
+    <text x="14.55" y="13.56" text-anchor="end">12</text>
+    <text x="14.55" y="16.1" text-anchor="end">11</text>
+    <text x="14.55" y="18.64" text-anchor="end">10</text>
+    <text x="14.55" y="21.18" text-anchor="end">9</text>
+    <text x="14.55" y="23.72" text-anchor="end">8</text>
+  </g>
+</svg>

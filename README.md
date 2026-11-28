@@ -2,7 +2,7 @@
 
 Rust firmware for an ESP32 quadcopter, built on [ESP-IDF](https://docs.espressif.com/projects/esp-idf/) via the [esp-rs](https://github.com/esp-rs) toolchain. This repo is a fork of the [ESP-FLY](https://www.seeedstudio.com/) / ESP-Drone ecosystem; active development is the Rust crate in `Firmware/esp-drone-rs/`. The original C firmware in `Firmware/esp-drone/` is kept for reference only.
 
-**Current firmware:** boots **disarmed** to a serial REPL, **arming gate** (`arm` / `disarm`), joystick mode (`joy on` when armed), IMU ready with stream **off by default**, and attitude mode (`att on` when armed — thrust stays 0 until `att thrust`). Status LED on D27. Commands: [docs/hardware/serial-commands.md](docs/hardware/serial-commands.md).
+**Current firmware:** default image is **ESP32-S3 Type-C SuperMini** (`board-esp32s3-supermini`, `xtensa-esp32s3-espidf`). Boots **disarmed** to a serial REPL, **arming gate** (`arm` / `disarm`), joystick mode (`joy on` when armed), IMU ready with stream **off by default**, and attitude mode (`att on` when armed — thrust stays 0 until `att thrust`). Status LED on **IO13**. Commands: [docs/hardware/serial-commands.md](docs/hardware/serial-commands.md).
 
 ---
 
@@ -13,7 +13,7 @@ Rust firmware for an ESP32 quadcopter, built on [ESP-IDF](https://docs.espressif
 | **Linux or WSL2**             | Build & flash     | Recommended. Native macOS also works. Windows without WSL is not covered here. |
 | **Git**                       | Clone             |                                                                                |
 | **Rust** (`rustup`)           | Build             | Installed automatically when you run `espup`                                   |
-| **USB cable + ESP32 board**   | Flash to hardware | Elegoo ESP32-WROOM-32 (or similar) for the current POC pinout                  |
+| **USB cable + ESP32-S3 board** | Flash to hardware | **ESP32-S3 Type-C SuperMini** (default). Elegoo ESP32-WROOM-32 still builds as an alternate profile. |
 | **VS Code + Wokwi extension** | Simulation only   | Optional — test firmware without hardware                                      |
 
 No drone frame or motors are required to **build** the project. You can exercise motors and the IMU in the [Wokwi simulator](docs/hardware/wokwi-simulation.md) first.
@@ -155,7 +155,7 @@ All scripts live in `Firmware/esp-drone-rs/scripts/` and `cd` to the crate root 
 
 ## Option A — Simulate in Wokwi (no hardware)
 
-Good first step if you do not have a board yet.
+Good first step if you do not have a board yet. Wokwi still has no S3 SuperMini part, so the sim uses **ESP32-S3-DevKitC-1** on the SuperMini pin map (draft SVG under `Firmware/esp-drone-rs/boards/esp32s3-supermini/`).
 
 1. Install [VS Code](https://code.visualstudio.com/) and the [Wokwi for VS Code](https://marketplace.visualstudio.com/items?itemName=wokwi.wokwi-vscode) extension.
 2. Open the folder **`Firmware/esp-drone-rs`** in VS Code (Wokwi reads `wokwi.toml` from the workspace root).
@@ -174,18 +174,20 @@ You should see serial logs, a `>` prompt, and motors respond to commands (e.g. `
 
 ## Option B — Flash to real hardware
 
-### Hardware (current POC)
+### Hardware (default — SuperMini)
 
-Development target: **ESP32-S3 Type-C SuperMini**. Left motors are IO4 and IO5, right motors are IO8 and IO9, the MPU-6050 is IO11 and IO12, and the status LED is IO13. See [docs/hardware/esp32s3-supermini.md](docs/hardware/esp32s3-supermini.md).
+Default board: **ESP32-S3 Type-C SuperMini** (`board-esp32s3-supermini`). Left motors **IO4 / IO5**, right motors **IO8 / IO9**, MPU-6050 **IO11 / IO12**, battery sense **IO10**, status LED **IO13**. Console and flash use the **USB-C** port (USB Serial/JTAG). See [docs/hardware/esp32s3-supermini.md](docs/hardware/esp32s3-supermini.md).
 
-Connect the board over USB. On Linux/WSL2, your user usually needs access to the serial port:
+The Elegoo ESP32-WROOM-32 profile (`board-elegoo-poc`) remains in the tree. To build it, set the Cargo target to `xtensa-esp32-espidf`, `MCU=esp32`, and `--no-default-features --features board-elegoo-poc` — details in [elegoo-esp32-wroom32.md](docs/hardware/elegoo-esp32-wroom32.md).
+
+Connect the SuperMini over USB-C. On Linux/WSL2, your user usually needs access to the serial port:
 
 ```bash
 sudo usermod -aG dialout "$USER"
 # log out and back in (or reboot WSL) for this to take effect
 ```
 
-Find the port (often `/dev/ttyUSB0` for CP2102 boards):
+Find the port (often `/dev/ttyACM0` for USB Serial/JTAG; `/dev/ttyUSB0` on CP2102 boards):
 
 ```bash
 ls /dev/ttyUSB* /dev/ttyACM* 2>/dev/null
@@ -232,7 +234,7 @@ IMU accel=(+0.01,-0.02,+1.00)g gyro=(+0,+1,-0)°/s roll=+1.2° pitch=-0.5° yaw=
 > imu off
 OK IMU stream off
 ...
-I (...) Idle — status LED heartbeat on D27 / GPIO27
+I (...) Idle — status LED heartbeat on IO13 / GPIO13
 ```
 
 ### Serial commands
@@ -304,16 +306,16 @@ Recommended extensions (see `Firmware/esp-drone-rs/.vscode/extensions.json`):
 | Problem                                | What to try                                                                                                  |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `~/export-esp.sh` not found            | Run `espup install`, then `cargo build` or `./scripts/build.sh`                                            |
-| `xtensa-esp32-espidf` target not found | Run `espup install` (the `esp` toolchain is selected by `rust-toolchain.toml`)                             |
+| `xtensa-esp32s3-espidf` target not found | Run `espup install` (the `esp` toolchain is selected by `rust-toolchain.toml`)                           |
 | `LIBCLANG_PATH` / linker errors        | `~/export-esp.sh` missing or stale — re-run `espup install`                                                |
 | Build fails on `cmake` / `ninja`       | Install system packages from step 2                                                                          |
 | First build very slow                  | Normal — ESP-IDF is compiling; wait for it to finish                                                         |
-| `Permission denied` on `/dev/ttyUSB0`  | Add user to `dialout` group (see Option B)                                                                   |
+| `Permission denied` on `/dev/ttyACM0`  | Add user to `dialout` group (see Option B)                                                                   |
 | No serial port in WSL2                 | Pass USB through to WSL ([usbipd-win](https://learn.microsoft.com/en-us/windows/wsl/connect-usb) on Windows) |
 | Wokwi: firmware not found              | Run `./scripts/build-for-wokwi.sh` from `Firmware/esp-drone-rs`                                              |
 | Wokwi: wrong folder                    | Open **`Firmware/esp-drone-rs`**, not the repo root                                                          |
 | Stack overflow / boot loop on device   | Already mitigated in `sdkconfig.defaults`; if it persists, check wiring and serial for panic messages        |
-| IMU init failed / no sensor stream     | Check MPU-6050 on D14 (SDA) and D13 (SCL), 3V3, and GND; I2C address should be `0x68`                        |
+| IMU init failed / no sensor stream     | Check MPU-6050 on **IO11** (SDA) and **IO12** (SCL), 3V3, and GND; I2C address should be `0x68`               |
 
 More Wokwi-specific issues: [docs/hardware/wokwi-simulation.md](docs/hardware/wokwi-simulation.md).
 
@@ -324,9 +326,10 @@ More Wokwi-specific issues: [docs/hardware/wokwi-simulation.md](docs/hardware/wo
 | Doc                                                                                | Description                           |
 | ---------------------------------------------------------------------------------- | ------------------------------------- |
 | [docs/hardware/README.md](docs/hardware/README.md)                                 | Hardware doc index                    |
-| [docs/hardware/elegoo-esp32-wroom32.md](docs/hardware/elegoo-esp32-wroom32.md)     | Board headers and pin profiles        |
-| [docs/hardware/poc-left-header-wiring.md](docs/hardware/poc-left-header-wiring.md) | Breadboard POC wiring                 |
-| [docs/hardware/wokwi-simulation.md](docs/hardware/wokwi-simulation.md)             | Run firmware in Wokwi                 |
+| [docs/hardware/esp32s3-supermini.md](docs/hardware/esp32s3-supermini.md)         | **Default board** — SuperMini pin map |
+| [docs/hardware/elegoo-esp32-wroom32.md](docs/hardware/elegoo-esp32-wroom32.md)     | Alternate — Elegoo headers / profiles |
+| [docs/hardware/poc-left-header-wiring.md](docs/hardware/poc-left-header-wiring.md) | Alternate — Elegoo left-header wiring |
+| [docs/hardware/wokwi-simulation.md](docs/hardware/wokwi-simulation.md)             | Wokwi (S3-DevKitC-1 + SuperMini pins) |
 | [docs/hardware/serial-commands.md](docs/hardware/serial-commands.md)             | UART REPL + joystick mode reference       |
 | [docs/hardware/motor-led-flash-test.md](docs/hardware/motor-led-flash-test.md)     | Optional LED / sequential bench tests |
 
@@ -334,23 +337,23 @@ More Wokwi-specific issues: [docs/hardware/wokwi-simulation.md](docs/hardware/wo
 
 | Module | Status | Role |
 |--------|--------|------|
-| [`board/`](Firmware/esp-drone-rs/src/board/) | Active | [`BoardProfile`](Firmware/esp-drone-rs/src/board/profile.rs) + [`PeripheralPins`](Firmware/esp-drone-rs/src/board/profile.rs); Elegoo POC active, ESPLANE_V1 planned |
+| [`board/`](Firmware/esp-drone-rs/src/board/) | Active | [`BoardProfile`](Firmware/esp-drone-rs/src/board/profile.rs) + [`PeripheralPins`](Firmware/esp-drone-rs/src/board/profile.rs); SuperMini default, Elegoo alternate, ESPLANE_V1 planned |
 | [`drivers/motors/`](Firmware/esp-drone-rs/src/drivers/motors/) | Active | LEDC PWM, [`MotorWiring`](Firmware/esp-drone-rs/src/drivers/motors/wiring.rs), optional bench tests |
 | [`drivers/imu/`](Firmware/esp-drone-rs/src/drivers/imu/) | Active | MPU-6050 I2C, [`ImuWiring`](Firmware/esp-drone-rs/src/drivers/imu/wiring.rs) |
-| [`drivers/power/`](Firmware/esp-drone-rs/src/drivers/power/) | Active | 1S battery voltage on D34 and low-pack cut |
+| [`drivers/power/`](Firmware/esp-drone-rs/src/drivers/power/) | Active | 1S battery voltage (IO10 SuperMini / D34 Elegoo) and low-pack cut |
 | [`sensors/`](Firmware/esp-drone-rs/src/sensors/) | Active | IMU sample task, gyro bias, Mahony (`sensors::init`) |
 | [`estimation/`](Firmware/esp-drone-rs/src/estimation/) | Active | Mahony attitude (gyro + accel) |
 | [`flight/`](Firmware/esp-drone-rs/src/flight/) | Active | Attitude PID, X-quad mixer, 250 Hz stabilizer (`att on`) |
 | [`comm/serial`](Firmware/esp-drone-rs/src/comm/serial.rs) | Active | UART REPL — motor duty, `joy on` stick, IMU stream, attitude setpoints |
 | [`safety/`](Firmware/esp-drone-rs/src/safety/) | Active | [`MotorGate`](Firmware/esp-drone-rs/src/safety/motor_gate.rs) arming — disarmed by default |
 
-Pin maps: [`elegoo_esp32_wroom32.rs`](Firmware/esp-drone-rs/src/board/elegoo_esp32_wroom32.rs) (active POC), [`esplane_v1.rs`](Firmware/esp-drone-rs/src/board/esplane_v1.rs) (planned production PCB). Module tree is documented in [`drivers/mod.rs`](Firmware/esp-drone-rs/src/drivers/mod.rs).
+Pin maps: [`esp32s3_supermini.rs`](Firmware/esp-drone-rs/src/board/esp32s3_supermini.rs) (default), [`elegoo_esp32_wroom32.rs`](Firmware/esp-drone-rs/src/board/elegoo_esp32_wroom32.rs) (alternate), [`esplane_v1.rs`](Firmware/esp-drone-rs/src/board/esplane_v1.rs) (planned production PCB). Module tree is documented in [`drivers/mod.rs`](Firmware/esp-drone-rs/src/drivers/mod.rs).
 
 ---
 
 ## Legacy ESP-FLY / C firmware
 
-The original **ESP-FLY** kit targets the Seeed XIAO ESP32-S3 and ships with Espressif’s C **ESP-Drone** firmware. That product documentation and the C tree under `Firmware/esp-drone/` remain useful as hardware reference, but **this repo’s active firmware is Rust on a classic ESP32 (Xtensa) devkit POC**.
+The original **ESP-FLY** kit targets the Seeed XIAO ESP32-S3 and ships with Espressif’s C **ESP-Drone** firmware. That product documentation and the C tree under `Firmware/esp-drone/` remain useful as hardware reference, but **this repo’s active firmware is Rust on the ESP32-S3 SuperMini** (Xtensa LX7). The Elegoo ESP32-WROOM-32 image is an alternate build, not the ESP-FLY S3 pin profile.
 
 For the original kit overview and assembly, see Seeed’s product page and the videos linked in git history / upstream docs.
 

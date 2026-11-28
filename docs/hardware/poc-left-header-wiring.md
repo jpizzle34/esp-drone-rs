@@ -1,8 +1,8 @@
-# POC wiring — left header only
+# POC wiring — left header only (Elegoo alternate)
 
 All POC signals are on the **left header** so a breadboard can sit on one side of the board with short jumpers. USB stays at the bottom; **VIN** is **bottom-left**.
 
-Active firmware profile: `POC_LEFT_HEADER` in [`elegoo_esp32_wroom32.rs`](../../Firmware/esp-drone-rs/src/board/elegoo_esp32_wroom32.rs). GPIO is claimed via [`BoardProfile::take`](../../Firmware/esp-drone-rs/src/board/profile.rs) and split with [`PeripheralPins`](../../Firmware/esp-drone-rs/src/board/profile.rs).
+This is the **Elegoo** pin map, not the default SuperMini image. See [esp32s3-supermini.md](./esp32s3-supermini.md) for the default board. Profile: `POC_LEFT_HEADER` in [`elegoo_esp32_wroom32.rs`](../../Firmware/esp-drone-rs/src/board/elegoo_esp32_wroom32.rs). GPIO is claimed via [`BoardProfile::take`](../../Firmware/esp-drone-rs/src/board/profile.rs) and split with [`PeripheralPins`](../../Firmware/esp-drone-rs/src/board/profile.rs). Build with target `xtensa-esp32-espidf`, `MCU=esp32`, and `--no-default-features --features board-elegoo-poc`.
 
 ## Left header pin map (POC)
 

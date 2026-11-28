@@ -6,6 +6,7 @@
 
 mod monitor;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 
@@ -21,7 +22,7 @@ use crate::safety::{DisarmReason, MotorGate};
 
 use monitor::{pack_volts, Cut, Monitor, PackState, Step, SAMPLE_PERIOD_MS};
 
-/// 10 Hz task, so ten passes is the 1 Hz dashboard line.
+/// 10 Hz task, so ten passes is the 1 Hz dashboard line when telemetry is on.
 const TELEMETRY_EVERY: u32 = 1_000 / SAMPLE_PERIOD_MS;
 
 const READS_PER_SAMPLE: usize = 4;
@@ -46,9 +47,11 @@ impl Reading {
 }
 
 /// Latest pack reading. Shared by the ADC task and the serial REPL.
+/// 1 Hz `bat …V …` telemetry is **off** until [`BatteryService::set_telemetry`].
 #[derive(Clone)]
 pub struct BatteryService {
     inner: Arc<Mutex<Reading>>,
+    telemetry: Arc<AtomicBool>,
 }
 
 impl BatteryService {
@@ -70,6 +73,15 @@ impl BatteryService {
                 )
             }
         }
+    }
+
+    /// Enable or disable the 1 Hz `bat 3.92V ok` serial line (dashboard).
+    pub fn set_telemetry(&self, enabled: bool) {
+        self.telemetry.store(enabled, Ordering::Relaxed);
+    }
+
+    pub fn telemetry_enabled(&self) -> bool {
+        self.telemetry.load(Ordering::Relaxed)
     }
 
     /// `Err` when a detected pack is under the critical voltage.
@@ -124,6 +136,7 @@ where
 
     let service = BatteryService {
         inner: Arc::new(Mutex::new(Reading::waiting())),
+        telemetry: Arc::new(AtomicBool::new(false)),
     };
     let published = service.clone();
 
@@ -152,7 +165,9 @@ fn run<C, M, F>(
     let mut monitor = Monitor::new();
     let mut adc_errors: u32 = 0;
     let mut until_telemetry = TELEMETRY_EVERY;
-    log::info!("Battery monitor — 1S, divider ×2, guard waits for a stable pack");
+    log::info!(
+        "Battery monitor — 1S, divider ×2, guard waits for a stable pack; telemetry off until 'bat on'"
+    );
 
     loop {
         let step = match read_pin_mv(&mut channel) {
@@ -173,9 +188,9 @@ fn run<C, M, F>(
         until_telemetry = until_telemetry.saturating_sub(1);
         if until_telemetry == 0 {
             until_telemetry = TELEMETRY_EVERY;
-            // A human event line already carries this sample. Skip so the two
-            // do not land on the same tick.
-            if monitor.have_sample() && step == Step::None {
+            // Opt-in 1 Hz line for the IMU dashboard. Event lines (pack
+            // detected / low / cut) still print regardless.
+            if service.telemetry_enabled() && monitor.have_sample() && step == Step::None {
                 println!("bat {:.2}V {}", monitor.volts(), pack_word(monitor.state()));
             }
         }

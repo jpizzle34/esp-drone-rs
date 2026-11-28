@@ -1,6 +1,6 @@
 ---
 name: Rust ESP-IDF Drone
-overview: Incremental Rust + ESP-IDF firmware on ESP32-WROOM-32 (Xtensa). Start with a minimal POC on breadboard/devkit to prove build/flash/I2C/PWM in Rust, then grow toward a flyable MVP, then WiFi/CRTP and product features in priority-ranked phases.
+overview: Incremental Rust + ESP-IDF firmware. Default image is ESP32-S3 SuperMini (Xtensa LX7); Elegoo ESP32-WROOM-32 remains an alternate profile. POC phases proved build/flash/I2C/PWM; grow toward a flyable MVP, then WiFi/CRTP and product features in priority-ranked phases.
 todos:
     - id: p0-toolchain
       content: "Phase 0: esp-drone-rs scaffold — build, flash, serial log on ESP32-WROOM-32 devkit"
@@ -24,7 +24,7 @@ todos:
       content: "Frame design page docs/hardware/frame-90mm.html — 90 mm shaft-to-shaft, interactive 3D. 55 mm props are an assumption. Printing is separate."
       status: completed
     - id: p5-battery-wiring
-      content: "Not started: wire the D34 divider and confirm bat on the bench — 10 kΩ LiPo+ to D34, 10 kΩ D34 to GND, 100 nF D34 to GND. Do not tie the cell straight to D34. No flight required."
+      content: "Not started: wire the pack divider and confirm bat on the bench — SuperMini IO10 (or Elegoo D34): 10 kΩ LiPo+ to sense, 10 kΩ sense to GND, 100 nF to GND. Do not tie the cell straight to the pin. No flight required."
       status: pending
     - id: p3-mixer-check
       content: "Not started: props-off mixer sign check — arm, att on, att thrust 15, low side speeds up. No flight required."
@@ -42,7 +42,7 @@ todos:
       content: "Not started: print the 90 mm frame. Do this after the prop diameter is measured."
       status: pending
     - id: dash-battery
-      content: "Show battery on the IMU dashboard and on its 3D airframe view. Firmware prints a 1 Hz bat 3.92V ok line; bat still answers on demand."
+      content: "Show battery on the IMU dashboard and on its 3D airframe view. Firmware 1 Hz bat line is opt-in (bat on); dashboard sends bat on on connect. bat still answers on demand."
       status: completed
     - id: p3-tether-hover
       content: "Not started: tethered hover, then rate-then-angle tune. Phase 3 exit. Needs the airframe. Not being worked while the drone is not in hand."
@@ -89,9 +89,9 @@ isProject: false
 
 Build **incrementally with quick wins first**. Each phase has a narrow scope, a concrete hardware setup, and pass/fail exit criteria before moving on. The existing C firmware in `[Firmware/esp-drone/](Firmware/esp-drone/)` stays as **reference only** — we port behavior, not files.
 
-**End target:** ESP32-WROOM-32 (Xtensa, dual-core), Rust on ESP-IDF (`esp-idf-rs`), FreeRTOS underneath. The stabilizer that is in the tree runs at **250 Hz** and is **not** pinned to a core. A 1 kHz loop and a core 1 pin wait on a faster sensor.
+**End target:** Rust on ESP-IDF (`esp-idf-rs`), FreeRTOS underneath. **Default board:** ESP32-S3 SuperMini (`xtensa-esp32s3-espidf`). Elegoo ESP32-WROOM-32 stays as an alternate image. The stabilizer that is in the tree runs at **250 Hz** and is **not** pinned to a core. A 1 kHz loop and a core 1 pin wait on a faster sensor.
 
-**Near-term focus:** Phases 0–2 are done. Phase 3 firmware is in; the flight exit is not. The next hardware that does not need a flight is the D34 divider (`bat` check) and the props-off mixer sign check.
+**Near-term focus:** Phases 0–2 are done. Phase 3 firmware is in; the flight exit is not. The next hardware that does not need a flight is the pack divider (`bat` check — **IO10** on SuperMini, **D34** on Elegoo) and the props-off mixer sign check. SuperMini boot on the physical board is still open.
 
 This file is the only task and decision log. Cursor rule `.cursor/rules/update-plan.mdc` requires updating it when a task is added, started, or completed: set the `todos` status, mark the phase or backlog row with `**Status:**`, and record decisions under `## Decisions`. YAML `pending` covers both **in progress** and **not started**; the todo text and the phase body say which.
 
@@ -99,9 +99,13 @@ This file is the only task and decision log. Cursor rule `.cursor/rules/update-p
 
 Newest first. One or two lines. Date is when the decision was recorded.
 
+- 2026-11-28: Battery 1 Hz `bat …V …` telemetry is off by default (`bat on` / `bat off`, same style as IMU). The IMU dashboard sends `bat on` on connect. Pack latch allows ~1.0 V peak-to-peak and PRESENT/SANE highs of 4.70 / 5.20 V so Wokwi ADC wander still reports `ok`; floating near 0 V stays unwired.
+- 2026-11-28: Wokwi battery sense on IO10 uses a potentiometer mid-point stand-in (~1.9 V → pack ~3.8 V after ×2). Real hardware stays 10 kΩ / 10 kΩ; Wokwi ignores resistor dividers on ADC pins, so a battery + two resistors would not drive `bat`.
+- 2026-11-28: Re-checked Wokwi: still no ESP32-S3 SuperMini. XIAO S3 lacks GPIO 11–13; C3/H2 SuperMini parts are wrong MCU. Keep `board-esp32-s3-devkitc-1` in `diagram.json`; draft SuperMini board SVG under `Firmware/esp-drone-rs/boards/esp32s3-supermini/` for a future wokwi-boards PR (VS Code cannot load local custom boards yet).
+- 2026-11-28: Docs and README treat SuperMini as the default image; Elegoo stays documented as the alternate (target + MCU + `board-elegoo-poc`).
 - 2026-11-28: rust-analyzer targets `xtensa-esp32s3-espidf` / `MCU=esp32s3` / `board-esp32s3-supermini`, matching `.cargo/config.toml`. Elegoo analysis needs a manual switch of those three.
-- 2026-11-28: Wokwi uses `board-esp32-s3-devkitc-1` wired to the SuperMini pins, with USB Serial/JTAG. There is no SuperMini part in Wokwi. IO10 has no divider in the diagram, so `bat` stays "no pack".
-- 2026-11-19: The battery task prints `bat 3.92V ok` once a second for the IMU dashboard. `bat` still answers on demand. The gauge is linear from 3.00 V to 4.20 V; unwired means no pack.
+- 2026-11-28: Wokwi uses `board-esp32-s3-devkitc-1` wired to the SuperMini pins, with USB Serial/JTAG. There is no SuperMini part in Wokwi.
+- 2026-11-19: The battery task can print `bat 3.92V ok` once a second for the IMU dashboard (now opt-in via `bat on`). `bat` still answers on demand. The gauge is linear from 3.00 V to 4.20 V; unwired means no pack.
 - 2026-11-19: Attitude firmware is Mahony, angle/rate PID, an X mixer, and a 250 Hz stabilizer in `flight/stabilizer.rs`. It is not core-pinned. Phase 3 stays in progress until the props-off mixer check and a tethered hover.
 - 2026-11-19: 1S voltage sense and the low-pack cut are in `drivers/power/`. The D34 divider is not wired. Auto-land beyond that cut stays later. MPU-6050 axes are the body axes; there is no extra software rotation.
 - 2026-11-19: `docs/hardware/frame-90mm.html` is the frame design (90 mm shafts). 55 mm props are an assumption until measured. The frame is not printed.
@@ -150,7 +154,7 @@ flowchart LR
 ## Architecture (unchanged principle)
 
 - **Stack:** `[esp-idf-sys](https://github.com/esp-rs/esp-idf-sys)` + `[esp-idf-hal](https://github.com/esp-rs/esp-idf-hal)` + `[esp-idf-svc](https://github.com/esp-rs/esp-idf-svc)` (WiFi deferred until Phase 4)
-- **Target:** `xtensa-esp32-espidf`, ESP-IDF **5.3.x or 5.4.x**
+- **Target (default):** `xtensa-esp32s3-espidf`, `MCU=esp32s3`, ESP-IDF **v5.5.3**. Elegoo alternate: `xtensa-esp32-espidf` / `MCU=esp32`.
 - **Not** `esp-hal` (no_std) — you asked to keep ESP-IDF
 - **Flight loop (in tree):** 250 Hz, same rate as the IMU sample task. Not pinned to a core. 1 kHz waits on a faster sensor. WiFi, when it exists, stays off that loop.
 
@@ -165,7 +169,7 @@ Firmware/
     Cargo.toml
     src/
       main.rs         # composition root
-      board/          # Elegoo POC [active]; ESPLANE_V1 constants only, feature does not build
+      board/          # SuperMini [default]; Elegoo [alternate]; ESPLANE_V1 constants only
       drivers/        # motors, imu, power (1S sense + cut) [active]
       sensors/        # IMU 250 Hz + gyro bias [active]
       estimation/     # Mahony fusion [active]
@@ -356,8 +360,8 @@ Phase 4 is still later. Battery **firmware** moved ahead of it because the cut i
 - Pin: **D34 / GPIO34**, ADC1, input-only, POC left header.
 - Scale: 1S only, divider ×2. The pin is meant to see half the cell (about 2.1 V at 4.2 V).
 - Guard stays off until the reading is stable inside the 1S window, so an unwired bench still arms.
-- Below **3.20 V**: warn. Below **3.00 V**: refuse `arm`; if already armed, cut after **5 s**. Unplug, or a reading outside **2.50–4.60 V**: cut in about **0.5 s**. Arming allowed again at **3.30 V**.
-- Serial: `bat` on demand, plus a 1 Hz `bat 3.92V ok` line for the dashboard. Docs: `[poc-left-header-wiring.md](docs/hardware/poc-left-header-wiring.md)`, `[serial-commands.md](docs/hardware/serial-commands.md)`.
+- Below **3.20 V**: warn. Below **3.00 V**: refuse `arm`; if already armed, cut after **5 s**. Unplug, or a reading outside **2.50–5.20 V**: cut in about **0.5 s**. Arming allowed again at **3.30 V**.
+- Serial: `bat` on demand; 1 Hz `bat 3.92V ok` only after `bat on` (dashboard enables it). Docs: `[poc-left-header-wiring.md](docs/hardware/poc-left-header-wiring.md)`, `[serial-commands.md](docs/hardware/serial-commands.md)`.
 
 ### P1b — Divider wiring and bench `bat` check
 
@@ -369,7 +373,7 @@ Circuit, not yet built: **10 kΩ** from LiPo+ to D34, **10 kΩ** from D34 to GND
 
 **Status:** completed (2026-11-19).
 
-Show pack voltage on the IMU dashboard (`[tools/imu-dashboard](tools/imu-dashboard)`) and on the 3D airframe view there. The battery task prints `bat 3.92V ok` once a second for that dashboard. `bat` still answers on demand.
+Show pack voltage on the IMU dashboard (`[tools/imu-dashboard](tools/imu-dashboard)`) and on the 3D airframe view there. Firmware keeps the 1 Hz `bat 3.92V ok` line off until `bat on`; the dashboard sends that on connect. `bat` still answers on demand.
 
 ---
 
@@ -377,13 +381,13 @@ Show pack voltage on the IMU dashboard (`[tools/imu-dashboard](tools/imu-dashboa
 
 **Status:** in progress.
 
-The firmware now targets the ESP32-S3 SuperMini (`xtensa-esp32s3-espidf`, `MCU=esp32s3`). ESP32-S3 is Xtensa LX7. Console is USB Serial/JTAG on the Type-C port. Wokwi uses the ESP32-S3-DevKitC-1 part on the same pins.
+The firmware default image is the ESP32-S3 SuperMini (`xtensa-esp32s3-espidf`, `MCU=esp32s3`, feature `board-esp32s3-supermini`). ESP32-S3 is Xtensa LX7. Console is USB Serial/JTAG on the Type-C port. Wokwi still has no S3 SuperMini part; the sim keeps ESP32-S3-DevKitC-1 on the same pins, with a draft board SVG in `Firmware/esp-drone-rs/boards/esp32s3-supermini/`. README and `docs/hardware/` match this default.
 
 Pin map (`docs/hardware/esp32s3-supermini.md`): left motors IO4 (M4) and IO5 (M3), right motors IO8 (M1) and IO9 (M2), IMU SDA IO11 / SCL IO12, battery IO10 (ADC1, same 10 kΩ / 10 kΩ divider), status LED IO13. GPIO 3 is unused.
 
-The Elegoo profile stays in the tree and builds only with the ESP32 target. This is a different board from `p5-esp-fly-s3`. The props-off mixer check stays open.
+The Elegoo profile stays in the tree and builds only with the ESP32 target. This is a different board from `p5-esp-fly-s3`. The props-off mixer check stays open. Physical boot on the SuperMini board is still open.
 
-**Exit:** the SuperMini boots the Rust firmware and the serial REPL answers. The pin map is already written down.
+**Exit:** the SuperMini boots the Rust firmware and the serial REPL answers. The pin map and docs are already written down.
 
 ---
 
@@ -411,10 +415,10 @@ The Elegoo profile stays in the tree and builds only with the ESP32 target. This
 | Risk                     | Mitigation                                                     |
 | ------------------------ | -------------------------------------------------------------- |
 | Toolchain pain on WSL2   | Phase 0 is a hard gate; use `espup` + project in WSL home dir  |
-| POC wiring ≠ drone PCB   | `board` trait with Elegoo POC active; ESPLANE_V1 not started   |
+| POC wiring ≠ drone PCB   | `board` trait; SuperMini default, Elegoo alternate; ESPLANE_V1 not started |
 | Scope creep              | Each phase has exit criteria; no WiFi until Phase 4            |
 | GPL on ported algorithms | Mark ported modules; retain LICENSE when copying control logic |
-| Unwired D34              | Guard stays idle so the bench still arms; do not read a floating pin as an empty pack cut |
+| Unwired pack sense       | Guard stays idle so the bench still arms; do not read a floating pin as an empty pack cut (IO10 / D34) |
 
 ---
 

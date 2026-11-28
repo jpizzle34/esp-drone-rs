@@ -2,8 +2,8 @@
 //!
 //! The ADC task pushes one sample per [`SAMPLE_PERIOD_MS`]. Counts below are
 //! samples, so 50 critical samples is 5 s at 10 Hz. A floating pin does not
-//! arm the guard: a pack counts only after one second of readings that sit
-//! inside 0.10 V of each other and inside the 1S window.
+//! arm the guard: a pack counts only after one second of readings inside the
+//! 1S present window whose peak-to-peak stays within about 1.0 V.
 
 /// Task period. [`CRITICAL_SAMPLES`] and [`GONE_SAMPLES`] assume this rate.
 pub const SAMPLE_PERIOD_MS: u32 = 100;
@@ -19,10 +19,14 @@ pub const LOW_V: f32 = 3.20;
 pub const RECOVER_V: f32 = 3.30;
 
 const PRESENT_MIN_V: f32 = 2.90;
-const PRESENT_MAX_V: f32 = 4.35;
+/// High enough for a full 1S cell plus ADC / sim overshoot (Wokwi pot wander).
+const PRESENT_MAX_V: f32 = 4.70;
 const SANE_MIN_V: f32 = 2.50;
-const SANE_MAX_V: f32 = 4.60;
-const STABLE_SPAN_V: f32 = 0.10;
+/// Past this, treat the pack as gone. Keeps headroom above [`PRESENT_MAX_V`].
+const SANE_MAX_V: f32 = 5.20;
+/// Peak-to-peak over the 1 s latch window. Tight 0.10 V rejected Wokwi ADC
+/// wander (~0.5–1.0 V) while a floating pin near 0 V still fails [`PRESENT_MIN_V`].
+const STABLE_SPAN_V: f32 = 1.00;
 
 const WINDOW: usize = 1_000 / SAMPLE_PERIOD_MS as usize;
 pub const CRITICAL_SAMPLES: u32 = 5_000 / SAMPLE_PERIOD_MS;
@@ -240,9 +244,32 @@ mod tests {
     fn noisy_pin_does_not_latch() {
         let mut monitor = Monitor::new();
         for i in 0..WINDOW * 2 {
-            let volts = if i % 2 == 0 { 3.5 } else { 4.0 };
+            // Span 1.2 V — past STABLE_SPAN_V. A mid-pack Wokwi pot is quieter.
+            let volts = if i % 2 == 0 { 3.2 } else { 4.4 };
             assert_eq!(monitor.push(volts), Step::None);
         }
+        assert_eq!(monitor.state(), PackState::Unwired);
+        assert!(!monitor.blocks_arm());
+    }
+
+    #[test]
+    fn wokwi_like_mid_pack_jitter_latches() {
+        let mut monitor = Monitor::new();
+        let mut last = Step::None;
+        for i in 0..WINDOW {
+            let volts = if i % 2 == 0 { 3.76 } else { 4.55 };
+            last = monitor.push(volts);
+        }
+        assert_eq!(last, Step::PackSeen);
+        assert_eq!(monitor.state(), PackState::Ok);
+        assert_eq!(monitor.push(4.72), Step::None);
+        assert_eq!(monitor.state(), PackState::Ok);
+    }
+
+    #[test]
+    fn floating_near_zero_stays_unwired() {
+        let mut monitor = Monitor::new();
+        let _ = push_n(&mut monitor, 0.05, WINDOW as u32 * 2);
         assert_eq!(monitor.state(), PackState::Unwired);
         assert!(!monitor.blocks_arm());
     }
