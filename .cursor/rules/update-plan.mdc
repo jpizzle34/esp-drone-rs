@@ -1,0 +1,38 @@
+---
+description: Keep the firmware plan current with tasks and decisions
+alwaysApply: true
+---
+
+# Update the plan as you go
+
+The living tracker is `.cursor/plans/rust_esp-idf_drone_23a06410.plan.md`. Update it in the same turn as the work, before you finish. Do not wait to be asked.
+
+Update it when any of these happen:
+
+- A task is added, split, started, deferred, or dropped
+- A task is completed — code landed, exit criteria met, or the user says it is done
+- A decision is made (architecture, pins, scope, algorithm, "we will" / "we will not")
+- The code and the plan disagree
+
+Skip it for questions, reads, and edits that do not change scope or status.
+
+## When a task is completed
+
+Do all of these in that same turn:
+
+1. Set that todo's `status` to `completed` in the frontmatter. Use `cancelled` only when the task is dropped.
+2. In the phase or Phase 5+ row, add `**Status:** completed (YYYY-MM-DD).` Leave the original scope text in place.
+3. If the whole phase's exit criteria are met, mark every todo in that phase `completed`, not only the last slice of work.
+
+Starting work sets `status: in_progress` the same way. Do not leave a finished task as `pending`.
+
+## Where to write
+
+- **New task:** add a `todos` entry with a stable `id` and `status: pending`, plus a short scope bullet under the right phase or the Phase 5+ table. Do not invent a second tracker.
+- **Decision:** prepend one dated line under `## Decisions` (newest first). If the decision changes a phase, edit that phase in the same change.
+
+```markdown
+- 2026-11-19: Attitude fusion is Mahony in `estimation/fusion.rs`. Phase 3 no longer treats a complementary filter as an alternative.
+```
+
+Keep entries to one or two lines. Leave completed phases in place. Do not rewrite history to match the latest code.

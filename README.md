@@ -132,7 +132,7 @@ The first build is slow (often **15–30+ minutes**): it downloads ESP-IDF **v5.
 On success you will have:
 
 ```
-target/xtensa-esp32-espidf/release/esp-drone-rs
+target/xtensa-esp32s3-espidf/release/esp-drone-rs
 ```
 
 That ELF is the firmware binary. `./scripts/build.sh` defaults to **release**; use `./scripts/build.sh debug` for a debug build.
@@ -176,7 +176,7 @@ You should see serial logs, a `>` prompt, and motors respond to commands (e.g. `
 
 ### Hardware (current POC)
 
-Development target: **Elegoo ESP32-WROOM-32** with the `POC_LEFT_HEADER` pin profile — motors on **D32, D33, D25, D26**, status LED on **D27**. See [docs/hardware/elegoo-esp32-wroom32.md](docs/hardware/elegoo-esp32-wroom32.md) and [docs/hardware/poc-left-header-wiring.md](docs/hardware/poc-left-header-wiring.md).
+Development target: **ESP32-S3 Type-C SuperMini**. Left motors are IO4 and IO5, right motors are IO8 and IO9, the MPU-6050 is IO11 and IO12, and the status LED is IO13. See [docs/hardware/esp32s3-supermini.md](docs/hardware/esp32s3-supermini.md).
 
 Connect the board over USB. On Linux/WSL2, your user usually needs access to the serial port:
 

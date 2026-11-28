@@ -1,7 +1,8 @@
 //! Board profile trait — one implementation per hardware pin map.
 //!
-//! Select the active profile with a Cargo feature (`board-elegoo-poc` default,
-//! `board-esplane-v1` when implemented). Exactly one `board-*` feature must be enabled.
+//! Select the active profile with a Cargo feature (`board-esp32s3-supermini` default,
+//! `board-elegoo-poc`, or `board-esplane-v1` when implemented). Exactly one `board-*`
+//! feature must be enabled, and it must match the Cargo target.
 
 use esp_idf_hal::gpio::Pins;
 

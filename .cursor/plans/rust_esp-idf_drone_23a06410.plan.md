@@ -30,10 +30,10 @@ todos:
       content: "Not started: props-off mixer sign check — arm, att on, att thrust 15, low side speeds up. No flight required."
       status: pending
     - id: board-layout-seam
-      content: "Completed: shared LEDC motor wiring, chip-selected battery ADC calibration, and sdkconfig.defaults.<mcu>. Cargo target plus MCU selects the image. Elegoo stays the default. A new same-chip layout is a BoardProfile. No runtime board switch."
+      content: "Completed: shared LEDC motor wiring, chip-selected battery ADC calibration, and sdkconfig.defaults.<mcu>. Cargo target plus MCU selects the image. SuperMini is the default. A new same-chip layout is a BoardProfile. No runtime board switch."
       status: completed
     - id: board-esp32s3-supermini
-      content: "Not started: ESP32-S3 Type-C SuperMini board profile. Already Xtensa on the Elegoo ESP32-WROOM-32 (xtensa-esp32-espidf, LX6); not a move off RISC-V. S3 is LX7 (xtensa-esp32s3-espidf), different ESP-IDF chip config, native USB-C/JTAG, fewer pins. Add a profile, retarget, and re-home IMU, four motor PWM lines, status LED, and battery sense onto pins confirmed from the schematic or silkscreen. Keep the Elegoo profile building until the SuperMini boots. Separate from ESP-FLY S3. Does not replace the Elegoo D34 divider or props-off mixer check."
+      content: "In progress: ESP32-S3 SuperMini is the default image (xtensa-esp32s3-espidf). Pins: left motors IO4/IO5, right motors IO8/IO9, IMU IO11/IO12, battery IO10, LED IO13. USB-C console. Boot on the board is still open. Elegoo profile stays in the tree. Separate from ESP-FLY S3. Does not replace the props-off mixer check."
       status: pending
     - id: frame-measure-prop
       content: "Not started: measure the real prop diameter before printing. 55 mm is unverified."
@@ -99,6 +99,8 @@ This file is the only task and decision log. Cursor rule `.cursor/rules/update-p
 
 Newest first. One or two lines. Date is when the decision was recorded.
 
+- 2026-11-28: rust-analyzer targets `xtensa-esp32s3-espidf` / `MCU=esp32s3` / `board-esp32s3-supermini`, matching `.cargo/config.toml`. Elegoo analysis needs a manual switch of those three.
+- 2026-11-28: Wokwi uses `board-esp32-s3-devkitc-1` wired to the SuperMini pins, with USB Serial/JTAG. There is no SuperMini part in Wokwi. IO10 has no divider in the diagram, so `bat` stays "no pack".
 - 2026-11-19: The battery task prints `bat 3.92V ok` once a second for the IMU dashboard. `bat` still answers on demand. The gauge is linear from 3.00 V to 4.20 V; unwired means no pack.
 - 2026-11-19: Attitude firmware is Mahony, angle/rate PID, an X mixer, and a 250 Hz stabilizer in `flight/stabilizer.rs`. It is not core-pinned. Phase 3 stays in progress until the props-off mixer check and a tethered hover.
 - 2026-11-19: 1S voltage sense and the low-pack cut are in `drivers/power/`. The D34 divider is not wired. Auto-land beyond that cut stays later. MPU-6050 axes are the body axes; there is no extra software rotation.
@@ -373,15 +375,15 @@ Show pack voltage on the IMU dashboard (`[tools/imu-dashboard](tools/imu-dashboa
 
 ### ESP32-S3 Type-C SuperMini
 
-**Status:** not started.
+**Status:** in progress.
 
-The user asked to switch onto an ESP32-S3 Type-C SuperMini and described it as switching to Xtensa. The firmware is already Xtensa: target `xtensa-esp32-espidf` on the Elegoo ESP32-WROOM-32 (Xtensa LX6). This is not a move off RISC-V. ESP32-S3 is also Xtensa, but LX7. The Rust target is `xtensa-esp32s3-espidf`, with a different ESP-IDF chip config, a native USB-C/JTAG port (not the CP2102 on the Elegoo), and a different pin map. The SuperMini exposes far fewer pins than the 30-pin Elegoo devkit.
+The firmware now targets the ESP32-S3 SuperMini (`xtensa-esp32s3-espidf`, `MCU=esp32s3`). ESP32-S3 is Xtensa LX7. Console is USB Serial/JTAG on the Type-C port. Wokwi uses the ESP32-S3-DevKitC-1 part on the same pins.
 
-The layout seam is in place. A new same-chip pin map implements `BoardProfile` and calls `wire_ledc_motors`. Battery ADC calibration follows the chip. `sdkconfig.defaults.esp32` and `sdkconfig.defaults.esp32s3` split the CPU clock. Switching chip is `target` and `MCU` in `.cargo/config.toml`. There is no runtime hotswap.
+Pin map (`docs/hardware/esp32s3-supermini.md`): left motors IO4 (M4) and IO5 (M3), right motors IO8 (M1) and IO9 (M2), IMU SDA IO11 / SCL IO12, battery IO10 (ADC1, same 10 kΩ / 10 kΩ divider), status LED IO13. GPIO 3 is unused.
 
-Add a board profile for the ESP32-S3 SuperMini Type-C, retarget the crate, and re-home the IMU, the four motor PWM lines, the status LED, and battery sense (D34 on the current POC) onto pins that board actually breaks out. Confirm the pin choices against the board schematic or silkscreen before coding them. Do not invent a GPIO map. Keep the Elegoo POC profile building until the SuperMini boots. This is a different board from `p5-esp-fly-s3` (ESP-FLY S3 product pin profile); do not merge them. It does not replace the open Elegoo bench tasks (D34 divider, props-off mixer check). Those stay on the current board.
+The Elegoo profile stays in the tree and builds only with the ESP32 target. This is a different board from `p5-esp-fly-s3`. The props-off mixer check stays open.
 
-**Exit:** the SuperMini boots the Rust firmware, the serial REPL answers, and the chosen pins are written down in `docs/hardware/`.
+**Exit:** the SuperMini boots the Rust firmware and the serial REPL answers. The pin map is already written down.
 
 ---
 

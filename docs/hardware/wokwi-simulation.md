@@ -1,13 +1,13 @@
 # Wokwi simulation
 
-Simulate **8520 brushed motors**, the **serial REPL**, **joystick mode**, and **MPU-6050 IMU** in [Wokwi](https://wokwi.com/) before flashing the Elegoo board.
+Simulate **8520 brushed motors**, the **serial REPL**, **joystick mode**, and **MPU-6050 IMU** in [Wokwi](https://wokwi.com/) before flashing the ESP32-S3 SuperMini.
 
 Files live in [`Firmware/esp-drone-rs/`](../../Firmware/esp-drone-rs/):
 
 | File | Purpose |
 |------|---------|
 | [`wokwi.toml`](../../Firmware/esp-drone-rs/wokwi.toml) | Points Wokwi at the Rust ELF + registers custom chips |
-| [`diagram.json`](../../Firmware/esp-drone-rs/diagram.json) | ESP32 + 4× SI2300 + 4× DC motor (POC pins) |
+| [`diagram.json`](../../Firmware/esp-drone-rs/diagram.json) | ESP32-S3-DevKitC-1 + 4× SI2300 + 4× DC motor (SuperMini pins) |
 | [`chips/`](../../Firmware/esp-drone-rs/chips/) | Custom Wokwi chips (`.chip.c`, `.chip.json`, `.chip.wasm`) |
 | [`chips/si2300.chip.wasm`](../../Firmware/esp-drone-rs/chips/si2300.chip.wasm) | Compiled SI2300 low-side switch (required for VS Code sim) |
 | [`chips/dc-motor.chip.wasm`](../../Firmware/esp-drone-rs/chips/dc-motor.chip.wasm) | Compiled 8520 DC motor (spinning prop display) |
@@ -19,11 +19,13 @@ Files live in [`Firmware/esp-drone-rs/`](../../Firmware/esp-drone-rs/):
 
 Build output goes to `Firmware/esp-drone-rs/target/` (same folder as `wokwi.toml`).
 
-## Circuit (matches POC_LEFT_HEADER)
+## Circuit (matches the SuperMini pin map)
 
-Each motor channel is the POC breadboard: an **SI2300** N-channel MOSFET as a low-side switch, gate tied straight to the GPIO, plus a flyback diode. The four motors are in parallel on the supply. No series resistors and no pull-downs.
+Wokwi has no SuperMini part. The diagram uses **ESP32-S3-DevKitC-1** with the SuperMini GPIOs. The serial monitor is USB Serial/JTAG, so the diagram does not wire TX and RX.
 
-The diagram has no pack divider on D34. `bat` stays on "no pack", and the low-battery cut does not run.
+Each motor channel is an **SI2300** N-channel MOSFET as a low-side switch, gate tied straight to the GPIO, plus a flyback diode. The four motors are in parallel on the supply. No series resistors and no pull-downs.
+
+The diagram has no pack divider on IO10. `bat` stays on "no pack", and the low-battery cut does not run.
 
 ```
 GPIO (PWM) ───────────► SI2300 GATE
@@ -39,17 +41,17 @@ SOT-23 pin order, marking facing you: pin 1 gate, pin 2 source, pin 3 drain. The
 
 | Motor | GPIO | Header | Frame corner | Wokwi part |
 |-------|------|--------|--------------|------------|
-| M1 | 32 | D32 | Front-right | `motor_m1` |
-| M2 | 33 | D33 | Back-right | `motor_m2` |
-| M3 | 25 | D25 | Back-left | `motor_m3` |
-| M4 | 26 | D26 | Front-left | `motor_m4` |
-| Status | 27 | D27 | — | Orange LED, cathode to GND |
-| IMU SDA | 14 | D14 | — | MPU-6050 SDA |
-| IMU SCL | 13 | D13 | — | MPU-6050 SCL |
+| M1 | 8 | IO8 | Front-right | `motor_m1` |
+| M2 | 9 | IO9 | Back-right | `motor_m2` |
+| M3 | 5 | IO5 | Back-left | `motor_m3` |
+| M4 | 4 | IO4 | Front-left | `motor_m4` |
+| Status | 13 | IO13 | — | Orange LED, cathode to GND |
+| IMU SDA | 11 | IO11 | — | MPU-6050 SDA |
+| IMU SCL | 12 | IO12 | — | MPU-6050 SCL |
 
 Motors are custom **`chip-dc-motor`** parts (8520 coreless, 48×48 spinning prop). PWM is **15 kHz LEDC** from firmware — same as hardware.
 
-**POC power note:** The Wokwi diagram ties motor **+** to the devkit **3V3** pin for a safe, low-torque simulation. On hardware, use **8520 @ 3.8 V** (1S LiPo) for meaningful thrust — motor **+** must not be powered from the ESP **3V3** pin on a real quad; only **GND** is common with the ESP32.
+**Power note:** The Wokwi diagram ties motor **+** to the devkit **3V3** pin for a safe, low-torque simulation. On hardware, use **8520 @ 3.8 V** (1S LiPo) for meaningful thrust — motor **+** must not be powered from the ESP **3V3** pin on a real quad; only **GND** is common with the ESP32-S3.
 
 ## Setup (one time)
 
@@ -68,7 +70,7 @@ cd Firmware/esp-drone-rs
 cargo build                    # same debug ELF Wokwi uses
 ```
 
-`build-for-wokwi.sh` also compiles custom Wokwi chip WASM if `wokwi-cli` is available. ELF path: `target/xtensa-esp32-espidf/debug/esp-drone-rs`.
+`build-for-wokwi.sh` also compiles custom Wokwi chip WASM if `wokwi-cli` is available. ELF path: `target/xtensa-esp32s3-espidf/debug/esp-drone-rs`.
 
 In VS Code:
 
@@ -81,9 +83,9 @@ Keep the Wokwi tab focused so the simulation keeps running.
 ## Expected behaviour
 
 1. Serial banner with pin map (`serial command mode`).
-2. Orange **D27** — short blink during init.
+2. Orange **IO13** — short blink during init.
 3. `Serial command task ready — type 'help'` and `>` prompt. **Motors stay off** until commanded.
-4. Orange — two quick blinks, then 500 ms heartbeat.
+4. Orange IO13 — two quick blinks, then 500 ms heartbeat.
 5. In the Wokwi serial monitor, try:
    - `arm` — M1→M4 chirp, then armed
    - `motor 2 30` — one motor (requires armed)
@@ -102,7 +104,7 @@ Replace `chip-dc-motor` + SI2300 chains with an LED to GND on each motor pin for
 | Issue | Fix |
 |-------|-----|
 | **`Missing chip Breakout`** (SI2300, motor, or diode) | Custom chips need **`.chip.wasm`** + `[[chip]]` in `wokwi.toml`. Run `./scripts/build-for-wokwi.sh`, then **restart** the simulator. |
-| Firmware file not found | Run `cargo build` or `./scripts/build-for-wokwi.sh`. ELF: `target/xtensa-esp32-espidf/debug/esp-drone-rs` |
+| Firmware file not found | Run `cargo build` or `./scripts/build-for-wokwi.sh`. ELF: `target/xtensa-esp32s3-espidf/debug/esp-drone-rs` |
 | Stale firmware in sim | **Stop** Wokwi completely, rebuild, **Start Simulator** again |
 | Wrong workspace root | Open `Firmware/esp-drone-rs`, not the repo root |
 | `~/export-esp.sh` not found | Run `espup install`. `cargo build` and the helper scripts load it automatically |
@@ -110,8 +112,8 @@ Replace `chip-dc-motor` + SI2300 chains with an LED to GND on each motor pin for
 | Simulation hangs / boot loop | Click the Wokwi panel; check serial for panic after `NVS initialized` |
 | No `>` prompt | Wait for `Serial command task ready`; click serial monitor input |
 | Motors never spin | Type `arm` first, then `motor 2 30` or `joy on` |
-| Wrong motor order | Compare labels M1–M4 with [poc-left-header-wiring.md](./poc-left-header-wiring.md) |
-| IMU init failed | Add MPU-6050 (SDA→GPIO14, SCL→GPIO13, VCC→3V3, GND) or ignore for motor-only tests |
+| Wrong motor order | Compare labels M1–M4 with [esp32s3-supermini.md](./esp32s3-supermini.md) |
+| IMU init failed | Add MPU-6050 (SDA→GPIO11, SCL→GPIO12, VCC→3V3, GND) or ignore for motor-only tests |
 | Multiple motors spin together | Wiring fault in diagram — each GPIO must drive only one SI2300 gate |
 | Joystick keys ignored | Type `joy on` first; use **E/C/W/A/S/D**, not command lines |
 

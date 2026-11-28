@@ -1,11 +1,11 @@
 {
-  "rust-analyzer.server.path": "/home/johnny/projects/Co-Create_ESP-FLY/Firmware/esp-drone-rs/scripts/rust-analyzer.sh",
-  "rust-analyzer.cargo.target": "xtensa-esp32-espidf",
+  "rust-analyzer.server.path": "/home/johnny/projects/esp-drone-rs/Firmware/esp-drone-rs/scripts/rust-analyzer.sh",
+  "rust-analyzer.cargo.target": "xtensa-esp32s3-espidf",
   "rust-analyzer.checkOnSave.allTargets": false,
-  "rust-analyzer.cargo.features": [],
+  "rust-analyzer.cargo.features": ["board-esp32s3-supermini"],
   "rust-analyzer.cargo.extraEnv": {
     "RUSTUP_TOOLCHAIN": "esp",
-    "MCU": "esp32",
+    "MCU": "esp32s3",
     "ESP_IDF_VERSION": "v5.5.3",
     "ESP_IDF_TOOLS_INSTALL_DIR": "workspace"
   },
@@ -16,11 +16,11 @@
     "rust-analyzer": {
       "initialization_options": {
         "cargo": {
-          "target": "xtensa-esp32-espidf",
-          "features": [],
+          "target": "xtensa-esp32s3-espidf",
+          "features": ["board-esp32s3-supermini"],
           "extraEnv": {
             "RUSTUP_TOOLCHAIN": "esp",
-            "MCU": "esp32",
+            "MCU": "esp32s3",
             "ESP_IDF_VERSION": "v5.5.3",
             "ESP_IDF_TOOLS_INSTALL_DIR": "workspace"
           },

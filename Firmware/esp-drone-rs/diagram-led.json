@@ -4,11 +4,11 @@
   "author": "Co-Create ESP-FLY",
   "parts": [
     {
-      "type": "board-esp32-devkit-c-v4",
+      "type": "board-esp32-s3-devkitc-1",
       "id": "esp",
       "top": 40,
       "left": 0,
-      "attrs": { "flashSize": "4" }
+      "attrs": { "flashSize": "4", "serialInterface": "USB_SERIAL_JTAG" }
     },
     {
       "type": "wokwi-text",
@@ -16,7 +16,7 @@
       "top": 0,
       "left": 0,
       "attrs": {
-        "text": "ESP-Drone POC — motor GPIO LED test (optional; rename to diagram.json to use)"
+        "text": "ESP-Drone SuperMini — motor GPIO LED test (optional; rename to diagram.json to use)"
       }
     },
     {
@@ -52,21 +52,19 @@
       "id": "led_status",
       "top": 360,
       "left": 340,
-      "attrs": { "color": "orange", "label": "D27 status" }
+      "attrs": { "color": "orange", "label": "IO13 status" }
     }
   ],
   "connections": [
-    ["esp:TX", "$serialMonitor:RX", "", []],
-    ["esp:RX", "$serialMonitor:TX", "", []],
-    ["esp:32", "led_m1:A", "red", ["h0"]],
+    ["esp:8", "led_m1:A", "red", ["h0"]],
     ["led_m1:C", "esp:GND.2", "black", []],
-    ["esp:33", "led_m2:A", "green", ["h0"]],
+    ["esp:9", "led_m2:A", "green", ["h0"]],
     ["led_m2:C", "esp:GND.2", "black", []],
-    ["esp:25", "led_m3:A", "blue", ["h0"]],
+    ["esp:5", "led_m3:A", "blue", ["h0"]],
     ["led_m3:C", "esp:GND.2", "black", []],
-    ["esp:26", "led_m4:A", "yellow", ["h0"]],
+    ["esp:4", "led_m4:A", "yellow", ["h0"]],
     ["led_m4:C", "esp:GND.2", "black", []],
-    ["esp:27", "led_status:A", "orange", ["h0"]],
+    ["esp:13", "led_status:A", "orange", ["h0"]],
     ["led_status:C", "esp:GND.2", "black", []]
   ],
   "serialMonitor": {

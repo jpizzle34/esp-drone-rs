@@ -18,7 +18,8 @@ debug = true    # Symbols are nice, and they don't increase the size on Flash
 opt-level = "z"
 
 [features]
-default = ["board-elegoo-poc"]
+default = ["board-esp32s3-supermini"]
+board-esp32s3-supermini = []
 board-elegoo-poc = []
 board-esplane-v1 = []
 
