@@ -1,16 +1,16 @@
 # ESP32-S3 Type-C SuperMini
 
-Active board. Target `xtensa-esp32s3-espidf`, feature `board-esp32s3-supermini`.
+**Default board.** Cargo feature `board-esp32s3-supermini` (crate default), target `xtensa-esp32s3-espidf`, `MCU=esp32s3` in [`.cargo/config.toml`](../../Firmware/esp-drone-rs/.cargo/config.toml).
 Console and flash are the USB-C port (USB Serial/JTAG on GPIO 19 and 20).
 
 ## Pin map
 
 | Signal | GPIO | Header | Notes |
 |--------|------|--------|-------|
-| M4 front-left | 4 | IO4 | Left side, GPIO 1–7 |
-| M3 back-left | 5 | IO5 | Left side, GPIO 1–7 |
-| M1 front-right | 8 | IO8 | Right side, GPIO 8–13 |
-| M2 back-right | 9 | IO9 | Right side, GPIO 8–13 |
+| M4 front-left | 4 | IO4 | |
+| M1 front-right | 5 | IO5 | |
+| M2 back-right | 8 | IO8 | |
+| M3 back-left | 9 | IO9 | |
 | Battery | 10 | IO10 | ADC1. 10 kΩ / 10 kΩ divider, 100 nF to GND |
 | IMU SDA | 11 | IO11 | MPU-6050 |
 | IMU SCL | 12 | IO12 | MPU-6050 |
@@ -28,4 +28,4 @@ Same 1S divider as the Elegoo build. The cell must not go straight to IO10. With
 
 The Elegoo profile is still in the tree. To build it, set the Cargo target back to `xtensa-esp32-espidf`, `MCU` to `esp32`, and pass `--no-default-features --features board-elegoo-poc`.
 
-Wokwi uses the ESP32-S3-DevKitC-1 part wired to this pin map. See [wokwi-simulation.md](./wokwi-simulation.md).
+Wokwi has no SuperMini part. Simulation uses **ESP32-S3-DevKitC-1** on this pin map; a draft SuperMini SVG lives under `Firmware/esp-drone-rs/boards/esp32s3-supermini/`. See [wokwi-simulation.md](./wokwi-simulation.md).

@@ -14,9 +14,9 @@ npm start
 
 Open [http://127.0.0.1:8765](http://127.0.0.1:8765).
 
-`npm start` builds `public/app.js`, opens the serial port, sends `imu on`, and serves the page.
+`npm start` builds `public/app.js`, opens the serial port, sends `imu on` and `bat on`, and serves the page.
 
-The readout and the 3D view show pack voltage. The same page sends the bench REPL (`arm`, motor duty and pulse, `joy on`, attitude setpoints, PID gains) and shows a serial log. Motor bars are commanded duty from the board's `OK` lines, in the POC frame: M4 front-left, M1 front-right, M3 back-left, M2 back-right. Joystick keys are raw bytes with no newline, and only after the stick banner.
+The readout and the 3D view show pack voltage from the board's opt-in 1 Hz `bat …V …` stream (`bat on`; firmware defaults that stream off). The same page sends the bench REPL (`arm`, motor duty and pulse, `joy on`, attitude setpoints, PID gains) and shows a serial log. Motor bars are commanded duty from the board's `OK` lines, in the POC frame: M4 front-left, M1 front-right, M3 back-left, M2 back-right. Joystick keys are raw bytes with no newline, and only after the stick banner.
 
 ## Options
 

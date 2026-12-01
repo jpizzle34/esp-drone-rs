@@ -31,6 +31,8 @@ Commands:
   imu off                    Stop IMU stream
   imu cal                    Re-zero gyro bias (keep the board still)
   bat                        Battery voltage
+  bat on                     1 Hz bat telemetry (dashboard)
+  bat off                    Stop 1 Hz bat telemetry
   att                        Attitude-mode setpoints, measured attitude, duties
   att on                     Angle mode (armed). Holds level and current yaw, thrust 0
   att off                    Leave angle mode — motors stop, stay armed
@@ -125,6 +127,8 @@ pub fn handle_line(
             Ok(battery.format_status(ActiveBoard::battery_sense().header)),
             CommandAction::None,
         ),
+        ["bat", "on"] => (bat_set_telemetry(battery, true), CommandAction::None),
+        ["bat", "off"] => (bat_set_telemetry(battery, false), CommandAction::None),
         ["att"] => (Ok(attitude.status_line()), CommandAction::None),
         ["att", "on"] => (att_on(gate, imu, attitude), CommandAction::None),
         ["att", "off"] => (att_off(gate, attitude), CommandAction::None),
@@ -342,6 +346,15 @@ fn imu_set_stream(imu: Option<&ImuService>, on: bool, hz: Option<u32>) -> Result
     } else {
         imu.set_stream(false);
         Ok("OK IMU stream off".to_string())
+    }
+}
+
+fn bat_set_telemetry(battery: &BatteryService, on: bool) -> Result<String, String> {
+    battery.set_telemetry(on);
+    if on {
+        Ok("OK battery telemetry on (1 Hz)".to_string())
+    } else {
+        Ok("OK battery telemetry off".to_string())
     }
 }
 

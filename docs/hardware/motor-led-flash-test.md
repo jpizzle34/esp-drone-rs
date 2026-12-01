@@ -36,16 +36,20 @@ For per-motor **spin** tests (props attached), use `BenchMode::Spin` instead —
 
 ## Wiring
 
-Connect **one LED** per motor pin, cathode straight to GND. See [poc-left-header-wiring.md](./poc-left-header-wiring.md).
+Connect **one LED** per motor pin, cathode straight to GND. Default SuperMini map: [esp32s3-supermini.md](./esp32s3-supermini.md). Elegoo left-header map: [poc-left-header-wiring.md](./poc-left-header-wiring.md).
+
+**SuperMini (default)**
 
 | Step | Motor | GPIO | Header | Frame corner | LED should glow |
 |------|-------|------|--------|--------------|-----------------|
-| 1 | M1 | 32 | D32 | Front-right | alone |
-| 2 | M2 | 33 | D33 | Back-right | alone |
-| 3 | M3 | 25 | D25 | Back-left | alone |
-| 4 | M4 | 26 | D26 | Front-left | alone |
+| 1 | M1 | 5 | IO5 | Front-right | alone |
+| 2 | M2 | 8 | IO8 | Back-right | alone |
+| 3 | M3 | 9 | IO9 | Back-left | alone |
+| 4 | M4 | 4 | IO4 | Front-left | alone |
 
-Optional: **D27** status LED — blinks during boot, then 500 ms heartbeat.
+Optional: **IO13** status LED — blinks during boot, then 500 ms heartbeat.
+
+**Elegoo alternate:** M1–M4 on D32 / D33 / D25 / D26, status LED on D27.
 
 ## Flash and monitor
 
@@ -64,11 +68,11 @@ cd Firmware/esp-drone-rs
 When `run_bench_test(..., BenchMode::Led)` is enabled on boot:
 
 1. Serial banner with pin map.
-2. **D27** — one short blink (test starting).
+2. Status LED — one short blink (test starting).
 3. **Motor test** — each motor pin ~**800 ms ON** at ~**30% PWM**, **400 ms** off before next step.
 4. Serial log for each step, e.g.  
-   `Step 1/4: M1 GPIO32 (D32) — front-right`
-5. **D27** — two short blinks (test done).
+   `Step 1/4: M1 GPIO5 (IO5) — front-right`
+5. Status LED — two short blinks (test done).
 6. Serial REPL or heartbeat depending on `main.rs` wiring.
 
 ## Pass criteria
@@ -81,7 +85,7 @@ When `run_bench_test(..., BenchMode::Led)` is enabled on boot:
 
 | Symptom | Likely cause |
 |---------|----------------|
-| No LEDs | Wrong GPIO, LED polarity, or not on left header pins |
+| No LEDs | Wrong GPIO, LED polarity, or wrong board pin map |
 | Wrong order | Swap labels on breadboard — follow table above |
 | Multiple LEDs on | Shared wiring fault or short |
 | Reboot loop | Check serial for panic |

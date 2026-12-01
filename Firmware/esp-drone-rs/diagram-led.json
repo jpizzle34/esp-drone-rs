@@ -6,9 +6,12 @@
     {
       "type": "board-esp32-s3-devkitc-1",
       "id": "esp",
-      "top": 40,
+      "top": 60,
       "left": 0,
-      "attrs": { "flashSize": "4", "serialInterface": "USB_SERIAL_JTAG" }
+      "attrs": {
+        "flashSize": "4",
+        "serialInterface": "USB_SERIAL_JTAG"
+      }
     },
     {
       "type": "wokwi-text",
@@ -16,56 +19,84 @@
       "top": 0,
       "left": 0,
       "attrs": {
-        "text": "ESP-Drone SuperMini — motor GPIO LED test (optional; rename to diagram.json to use)"
+        "text": "ESP-Drone SuperMini pins — motor GPIO LED test (optional; rename to diagram.json to use)"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "subtitle",
+      "top": 20,
+      "left": 0,
+      "attrs": {
+        "text": "Silhouette: DevKitC-1 · SuperMini GPIOs · USB Serial/JTAG · draft board SVG in boards/esp32s3-supermini/"
       }
     },
     {
       "type": "wokwi-led",
       "id": "led_m1",
-      "top": 40,
+      "top": 60,
       "left": 340,
-      "attrs": { "color": "red", "label": "M1 FR" }
+      "attrs": { "color": "red", "label": "M1 FR IO5" }
     },
     {
       "type": "wokwi-led",
       "id": "led_m2",
-      "top": 120,
+      "top": 140,
       "left": 340,
-      "attrs": { "color": "green", "label": "M2 BR" }
+      "attrs": { "color": "green", "label": "M2 BR IO8" }
     },
     {
       "type": "wokwi-led",
       "id": "led_m3",
-      "top": 200,
+      "top": 220,
       "left": 340,
-      "attrs": { "color": "blue", "label": "M3 BL" }
+      "attrs": { "color": "blue", "label": "M3 BL IO9" }
     },
     {
       "type": "wokwi-led",
       "id": "led_m4",
-      "top": 280,
+      "top": 300,
       "left": 340,
-      "attrs": { "color": "yellow", "label": "M4 FL" }
+      "attrs": { "color": "yellow", "label": "M4 FL IO4" }
     },
     {
       "type": "wokwi-led",
       "id": "led_status",
-      "top": 360,
+      "top": 380,
       "left": 340,
       "attrs": { "color": "orange", "label": "IO13 status" }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot_bat",
+      "top": 460,
+      "left": 340,
+      "attrs": { "value": "610" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lbl_bat",
+      "top": 440,
+      "left": 340,
+      "attrs": {
+        "text": "bat IO10 · 1S mid (~1.9 V) → pack ~3.8 V\nWokwi stand-in for 10 kΩ / 10 kΩ (dividers ignored)"
+      }
     }
   ],
   "connections": [
-    ["esp:8", "led_m1:A", "red", ["h0"]],
+    ["esp:5", "led_m1:A", "red", ["h0"]],
     ["led_m1:C", "esp:GND.2", "black", []],
-    ["esp:9", "led_m2:A", "green", ["h0"]],
+    ["esp:8", "led_m2:A", "green", ["h0"]],
     ["led_m2:C", "esp:GND.2", "black", []],
-    ["esp:5", "led_m3:A", "blue", ["h0"]],
+    ["esp:9", "led_m3:A", "blue", ["h0"]],
     ["led_m3:C", "esp:GND.2", "black", []],
     ["esp:4", "led_m4:A", "yellow", ["h0"]],
     ["led_m4:C", "esp:GND.2", "black", []],
     ["esp:13", "led_status:A", "orange", ["h0"]],
-    ["led_status:C", "esp:GND.2", "black", []]
+    ["led_status:C", "esp:GND.2", "black", []],
+    ["esp:10", "pot_bat:SIG", "purple", ["h0"]],
+    ["esp:3V3.1", "pot_bat:VCC", "red", ["h0"]],
+    ["esp:GND.2", "pot_bat:GND", "black", ["h0"]]
   ],
   "serialMonitor": {
     "display": "terminal",

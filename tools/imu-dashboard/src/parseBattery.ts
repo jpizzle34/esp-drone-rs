@@ -1,4 +1,4 @@
-/** Serial battery lines: the 1 Hz `bat 3.92V ok` stream and the human `bat` replies. */
+/** Serial battery lines: opt-in 1 Hz `bat 3.92V ok` (`bat on`) and human `bat` replies. */
 
 export const BATTERY_STATES = ["unwired", "ok", "low", "critical"] as const;
 
