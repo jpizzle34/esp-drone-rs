@@ -33,7 +33,7 @@ todos:
       content: "Completed: shared LEDC motor wiring, chip-selected battery ADC calibration, and sdkconfig.defaults.<mcu>. Cargo target plus MCU selects the image. SuperMini is the default. A new same-chip layout is a BoardProfile. No runtime board switch."
       status: completed
     - id: board-esp32s3-supermini
-      content: "In progress: ESP32-S3 SuperMini is the default image (xtensa-esp32s3-espidf). Pins: left motors IO4/IO5, right motors IO8/IO9, IMU IO11/IO12, battery IO10, LED IO13. USB-C console. Boot on the board is still open. Elegoo profile stays in the tree. Separate from ESP-FLY S3. Does not replace the props-off mixer check."
+      content: "In progress: ESP32-S3 SuperMini is the default image (xtensa-esp32s3-espidf). Pins: motors M1–M4 IO5/IO8/IO9/IO4, IMU IO11/IO12, battery IO10, LED IO13. USB-C console. Boot on the board is still open. Elegoo profile stays in the tree. Separate from ESP-FLY S3. Does not replace the props-off mixer check."
       status: pending
     - id: frame-measure-prop
       content: "Not started: measure the real prop diameter before printing. 55 mm is unverified."
@@ -383,7 +383,7 @@ Show pack voltage on the IMU dashboard (`[tools/imu-dashboard](tools/imu-dashboa
 
 The firmware default image is the ESP32-S3 SuperMini (`xtensa-esp32s3-espidf`, `MCU=esp32s3`, feature `board-esp32s3-supermini`). ESP32-S3 is Xtensa LX7. Console is USB Serial/JTAG on the Type-C port. Wokwi still has no S3 SuperMini part; the sim keeps ESP32-S3-DevKitC-1 on the same pins, with a draft board SVG in `Firmware/esp-drone-rs/boards/esp32s3-supermini/`. README and `docs/hardware/` match this default.
 
-Pin map (`docs/hardware/esp32s3-supermini.md`): left motors IO4 (M4) and IO5 (M3), right motors IO8 (M1) and IO9 (M2), IMU SDA IO11 / SCL IO12, battery IO10 (ADC1, same 10 kΩ / 10 kΩ divider), status LED IO13. GPIO 3 is unused.
+Pin map (`docs/hardware/esp32s3-supermini.md`): motors IO5 (M1), IO8 (M2), IO9 (M3), IO4 (M4), IMU SDA IO11 / SCL IO12, battery IO10 (ADC1, same 10 kΩ / 10 kΩ divider), status LED IO13. GPIO 3 is unused.
 
 The Elegoo profile stays in the tree and builds only with the ESP32 target. This is a different board from `p5-esp-fly-s3`. The props-off mixer check stays open. Physical boot on the SuperMini board is still open.
 

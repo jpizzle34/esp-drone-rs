@@ -7,10 +7,10 @@ Console and flash are the USB-C port (USB Serial/JTAG on GPIO 19 and 20).
 
 | Signal | GPIO | Header | Notes |
 |--------|------|--------|-------|
-| M4 front-left | 4 | IO4 | Left side, GPIO 1–7 |
-| M3 back-left | 5 | IO5 | Left side, GPIO 1–7 |
-| M1 front-right | 8 | IO8 | Right side, GPIO 8–13 |
-| M2 back-right | 9 | IO9 | Right side, GPIO 8–13 |
+| M4 front-left | 4 | IO4 | |
+| M1 front-right | 5 | IO5 | |
+| M2 back-right | 8 | IO8 | |
+| M3 back-left | 9 | IO9 | |
 | Battery | 10 | IO10 | ADC1. 10 kΩ / 10 kΩ divider, 100 nF to GND |
 | IMU SDA | 11 | IO11 | MPU-6050 |
 | IMU SCL | 12 | IO12 | MPU-6050 |

@@ -1,7 +1,7 @@
 //! Pin map for an ESP32-S3 Type-C SuperMini.
 //!
-//! Profile: `SUPERMINI`. Left motors are GPIO 1–7, right motors are GPIO 8–13,
-//! and the MPU-6050 is on GPIO 1–13. GPIO 3 is left unused (strapping). USB-C
+//! Profile: `SUPERMINI`. Motors and MPU-6050 use GPIO 1–13.
+//! GPIO 3 is left unused (strapping). USB-C
 //! is GPIO 19/20 and is not used as a signal.
 
 use esp_idf_hal::gpio::{Gpio10, Gpio11, Gpio12, Gpio13, Gpio4, Gpio5, Gpio8, Gpio9, Pins};
@@ -36,22 +36,20 @@ const BATTERY_SENSE: BoardPin = BoardPin {
 };
 
 /// M1→M4. Index order = LEDC ch0→ch3.
-/// Right side (GPIO 8–13): M1 front-right, M2 back-right.
-/// Left side (GPIO 1–7): M3 back-left, M4 front-left.
 const MOTOR_PIN_META: [MotorPinMeta; 4] = [
+    MotorPinMeta {
+        gpio: 5,
+        header: "IO5",
+        corner: "front-right",
+    },
     MotorPinMeta {
         gpio: 8,
         header: "IO8",
-        corner: "front-right",
+        corner: "back-right",
     },
     MotorPinMeta {
         gpio: 9,
         header: "IO9",
-        corner: "back-right",
-    },
-    MotorPinMeta {
-        gpio: 5,
-        header: "IO5",
         corner: "back-left",
     },
     MotorPinMeta {
@@ -65,9 +63,9 @@ const MOTOR_TABLE: [MotorMeta; 4] = build_table(&MOTOR_PIN_META);
 
 /// Brushed motor PWM lines. M1 and M2 are the right side. M3 and M4 are the left side.
 pub struct MotorPins {
-    pub m1: Gpio8<'static>,
-    pub m2: Gpio9<'static>,
-    pub m3: Gpio5<'static>,
+    pub m1: Gpio5<'static>,
+    pub m2: Gpio8<'static>,
+    pub m3: Gpio9<'static>,
     pub m4: Gpio4<'static>,
 }
 
@@ -100,9 +98,9 @@ impl DronePins {
         Self {
             status_led: pins.gpio13,
             motors: MotorPins {
-                m1: pins.gpio8,
-                m2: pins.gpio9,
-                m3: pins.gpio5,
+                m1: pins.gpio5,
+                m2: pins.gpio8,
+                m3: pins.gpio9,
                 m4: pins.gpio4,
             },
             imu: ImuPins {
@@ -140,7 +138,7 @@ impl BoardProfile for Esp32s3SuperMini {
 
     const BOARD_NAME: &'static str = "ESP32-S3 SuperMini";
     const PIN_PROFILE: &'static str = "SUPERMINI";
-    const MOTOR_GPIO_ORDER: [u8; 4] = [8, 9, 5, 4];
+    const MOTOR_GPIO_ORDER: [u8; 4] = [5, 8, 9, 4];
 
     fn take(pins: Pins) -> DronePins {
         DronePins::take(pins)
@@ -208,11 +206,10 @@ const _: () = {
     assert_table_gpio_order(&MOTOR_TABLE, &Esp32s3SuperMini::MOTOR_GPIO_ORDER);
     assert_gpio_order(&MotorPins::GPIO_ORDER, &MOTOR_PIN_META);
 
-    // Left side of the frame is GPIO 1–7. Right side is GPIO 8–13.
-    assert!(MOTOR_PIN_META[3].gpio >= 1 && MOTOR_PIN_META[3].gpio <= 7);
-    assert!(MOTOR_PIN_META[2].gpio >= 1 && MOTOR_PIN_META[2].gpio <= 7);
-    assert!(MOTOR_PIN_META[0].gpio >= 8 && MOTOR_PIN_META[0].gpio <= 13);
-    assert!(MOTOR_PIN_META[1].gpio >= 8 && MOTOR_PIN_META[1].gpio <= 13);
+    assert!(MOTOR_PIN_META[0].gpio == 5);
+    assert!(MOTOR_PIN_META[1].gpio == 8);
+    assert!(MOTOR_PIN_META[2].gpio == 9);
+    assert!(MOTOR_PIN_META[3].gpio == 4);
     assert!(IMU_SDA.gpio >= 1 && IMU_SDA.gpio <= 13);
     assert!(IMU_SCL.gpio >= 1 && IMU_SCL.gpio <= 13);
     assert!(BATTERY_SENSE.gpio >= 1 && BATTERY_SENSE.gpio <= 10);

@@ -37,7 +37,7 @@
       "top": 40,
       "left": 0,
       "attrs": {
-        "text": "SuperMini headers (USB-C ↑): L TX RX 1–7 · R 5V GND 3V3 13→8\nUsed: M4 IO4 · M3 IO5 · M1 IO8 · M2 IO9 · bat IO10 · IMU 11/12 · LED IO13"
+        "text": "SuperMini headers (USB-C ↑): L TX RX 1–7 · R 5V GND 3V3 13→8\nUsed: M4 IO4 · M1 IO5 · M2 IO8 · M3 IO9 · bat IO10 · IMU 11/12 · LED IO13"
       }
     },
     {
@@ -140,21 +140,21 @@
       "id": "lbl_m1",
       "top": 60,
       "left": 680,
-      "attrs": { "text": "M1 FR · IO8" }
+      "attrs": { "text": "M1 FR · IO5" }
     },
     {
       "type": "wokwi-text",
       "id": "lbl_m2",
       "top": 180,
       "left": 680,
-      "attrs": { "text": "M2 BR · IO9" }
+      "attrs": { "text": "M2 BR · IO8" }
     },
     {
       "type": "wokwi-text",
       "id": "lbl_m3",
       "top": 300,
       "left": 680,
-      "attrs": { "text": "M3 BL · IO5" }
+      "attrs": { "text": "M3 BL · IO9" }
     },
     {
       "type": "wokwi-text",
@@ -211,21 +211,21 @@
     }
   ],
   "connections": [
-    ["esp:8", "q_m1:GATE", "red", ["h0"]],
+    ["esp:5", "q_m1:GATE", "red", ["h0"]],
     ["esp:3V3.1", "motor_m1:V+", "red", ["h0"]],
     ["motor_m1:V+", "d_m1:CATHODE", "red", []],
     ["d_m1:ANODE", "q_m1:DRAIN", "green", []],
     ["motor_m1:V-", "q_m1:DRAIN", "green", []],
     ["q_m1:SOURCE", "esp:GND.2", "black", []],
 
-    ["esp:9", "q_m2:GATE", "green", ["h0"]],
+    ["esp:8", "q_m2:GATE", "green", ["h0"]],
     ["esp:3V3.1", "motor_m2:V+", "red", ["h0"]],
     ["motor_m2:V+", "d_m2:CATHODE", "red", []],
     ["d_m2:ANODE", "q_m2:DRAIN", "green", []],
     ["motor_m2:V-", "q_m2:DRAIN", "green", []],
     ["q_m2:SOURCE", "esp:GND.2", "black", []],
 
-    ["esp:5", "q_m3:GATE", "blue", ["h0"]],
+    ["esp:9", "q_m3:GATE", "blue", ["h0"]],
     ["esp:3V3.1", "motor_m3:V+", "red", ["h0"]],
     ["motor_m3:V+", "d_m3:CATHODE", "red", []],
     ["d_m3:ANODE", "q_m3:DRAIN", "green", []],
