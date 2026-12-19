@@ -37,7 +37,7 @@
       "top": 40,
       "left": 0,
       "attrs": {
-        "text": "SuperMini headers (USB-C ↑): L TX RX 1–7 · R 5V GND 3V3 13→8\nUsed: M4 IO4 · M1 IO5 · M2 IO8 · M3 IO9 · bat IO10 · IMU 11/12 · LED IO13"
+        "text": "SuperMini headers (USB-C ↑): L TX RX 1–7 · R 5V GND 3V3 13→8\nUsed: M4 IO4 · M1 IO5 · IMU INT IO6 · M2 IO8 · M3 IO9 · bat IO10 · IMU 11/12 · LED IO13"
       }
     },
     {
@@ -175,7 +175,7 @@
       "id": "lbl_imu",
       "top": 560,
       "left": 320,
-      "attrs": { "text": "MPU6050 · SDA IO11 · SCL IO12" }
+      "attrs": { "text": "MPU6050 · SDA IO11 · SCL IO12 · INT IO6" }
     },
     {
       "type": "wokwi-led",
@@ -248,6 +248,7 @@
 
     ["esp:11", "imu:SDA", "green", ["h0"]],
     ["esp:12", "imu:SCL", "yellow", ["h0"]],
+    ["esp:6", "imu:INT", "orange", ["h0"]],
     ["esp:3V3.1", "imu:VCC", "red", ["h0"]],
     ["esp:GND.2", "imu:GND", "black", ["h0"]]
   ],

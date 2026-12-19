@@ -2,13 +2,15 @@
 //!
 //! Profile: `SUPERMINI`. Motors and MPU-6050 use GPIO 1–13.
 //! GPIO 3 is left unused (strapping). USB-C
-//! is GPIO 19/20 and is not used as a signal.
+//! is GPIO 19/20 and is not used as a signal. MPU INT is IO6.
 
-use esp_idf_hal::gpio::{Gpio10, Gpio11, Gpio12, Gpio13, Gpio4, Gpio5, Gpio8, Gpio9, Pins};
+use esp_idf_hal::gpio::{
+    Gpio10, Gpio11, Gpio12, Gpio13, Gpio4, Gpio5, Gpio6, Gpio8, Gpio9, Pins, Pull,
+};
 use esp_idf_hal::ledc::LEDC;
 
 use crate::board::profile::{BoardPin, BoardProfile, PeripheralPins};
-use crate::drivers::imu::{wire_i2c_bus, ImuWiring, Mpu6050, DEFAULT_ADDR};
+use crate::drivers::imu::{wire_i2c_bus, ImuWiring, Mpu6050, WiredImu, DEFAULT_ADDR};
 use crate::drivers::motors::{
     assert_gpio_order, assert_slot_order, assert_table_gpio_order, build_table, wire_ledc_motors,
     MotorMeta, MotorPinMeta, MotorWiring, Motors,
@@ -28,6 +30,10 @@ const IMU_SDA: BoardPin = BoardPin {
 const IMU_SCL: BoardPin = BoardPin {
     gpio: 12,
     header: "IO12",
+};
+const IMU_INT: BoardPin = BoardPin {
+    gpio: 6,
+    header: "IO6",
 };
 /// 1S pack sense. ADC1 on the S3 is GPIO 1–10. 10 kΩ / 10 kΩ divider, not the cell itself.
 const BATTERY_SENSE: BoardPin = BoardPin {
@@ -77,10 +83,11 @@ impl MotorWiring for MotorPins {
     }
 }
 
-/// MPU-6050 I2C on IO11 (SDA) / IO12 (SCL).
+/// MPU-6050 I2C on IO11 (SDA) / IO12 (SCL), data-ready INT on IO6.
 pub struct ImuPins {
     pub sda: Gpio11<'static>,
     pub scl: Gpio12<'static>,
+    pub int: Gpio6<'static>,
 }
 
 /// All drone peripherals for `SUPERMINI`, claimed from HAL [`Pins`].
@@ -106,6 +113,7 @@ impl DronePins {
             imu: ImuPins {
                 sda: pins.gpio11,
                 scl: pins.gpio12,
+                int: pins.gpio6,
             },
             battery: pins.gpio10,
         }
@@ -113,12 +121,18 @@ impl DronePins {
 }
 
 impl ImuWiring for ImuPins {
+    type IntPin = Gpio6<'static>;
+    const INT_PULL: Pull = Pull::Down;
+
     fn wire<I2C: esp_idf_hal::i2c::I2c + 'static>(
         self,
         i2c: I2C,
-    ) -> anyhow::Result<Mpu6050<'static>> {
+    ) -> anyhow::Result<WiredImu<Self::IntPin>> {
         let i2c = wire_i2c_bus(i2c, self.sda, self.scl)?;
-        Ok(Mpu6050::new(i2c, DEFAULT_ADDR))
+        Ok(WiredImu {
+            mpu: Mpu6050::new(i2c, DEFAULT_ADDR),
+            int_pin: self.int,
+        })
     }
 }
 
@@ -152,6 +166,10 @@ impl BoardProfile for Esp32s3SuperMini {
         (IMU_SDA, IMU_SCL)
     }
 
+    fn imu_int() -> BoardPin {
+        IMU_INT
+    }
+
     fn battery_sense() -> BoardPin {
         BATTERY_SENSE
     }
@@ -166,18 +184,21 @@ impl BoardProfile for Esp32s3SuperMini {
 
     fn log_pinout() {
         let (imu_sda, imu_scl) = Self::imu_i2c();
+        let imu_int = Self::imu_int();
         let status = Self::status_led();
         let battery = Self::battery_sense();
 
         log::info!("Board: {} ({})", Self::BOARD_NAME, Self::PIN_PROFILE);
         log::info!(
-            "Status LED: GPIO{} ({}, external) | IMU (I2C): SDA=GPIO{} ({}), SCL=GPIO{} ({})",
+            "Status LED: GPIO{} ({}, external) | IMU: SDA=GPIO{} ({}), SCL=GPIO{} ({}), INT=GPIO{} ({})",
             status.gpio,
             status.header,
             imu_sda.gpio,
             imu_sda.header,
             imu_scl.gpio,
             imu_scl.header,
+            imu_int.gpio,
+            imu_int.header,
         );
         log::info!(
             "Battery: GPIO{} ({}) — 1S divider ×2, ADC1",
@@ -200,6 +221,7 @@ const _: () = {
     assert!(STATUS_LED.gpio == 13);
     assert!(IMU_SDA.gpio == 11);
     assert!(IMU_SCL.gpio == 12);
+    assert!(IMU_INT.gpio == 6);
     assert!(BATTERY_SENSE.gpio == 10);
     assert_slot_order(&MOTOR_TABLE);
     assert_gpio_order(&Esp32s3SuperMini::MOTOR_GPIO_ORDER, &MOTOR_PIN_META);
@@ -212,5 +234,6 @@ const _: () = {
     assert!(MOTOR_PIN_META[3].gpio == 4);
     assert!(IMU_SDA.gpio >= 1 && IMU_SDA.gpio <= 13);
     assert!(IMU_SCL.gpio >= 1 && IMU_SCL.gpio <= 13);
+    assert!(IMU_INT.gpio >= 1 && IMU_INT.gpio <= 13);
     assert!(BATTERY_SENSE.gpio >= 1 && BATTERY_SENSE.gpio <= 10);
 };

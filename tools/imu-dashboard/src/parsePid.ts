@@ -15,13 +15,13 @@ export type PidLoop = (typeof PID_LOOPS)[number];
 
 export type PidTerms = { kp: number; ki: number; kd: number };
 
-/** ESP32 Crazyflie defaults. Same numbers as `CascadeGains::defaults`. */
+/** Firmware boot defaults. Same numbers as `CascadeGains::defaults`. */
 export const PID_DEFAULTS: Record<PidLoop, PidTerms> = {
   roll: { kp: 5.9, ki: 2.9, kd: 0 },
   pitch: { kp: 5.9, ki: 2.9, kd: 0 },
   yaw: { kp: 6, ki: 1, kd: 0.35 },
-  "roll-rate": { kp: 250, ki: 500, kd: 2.5 },
-  "pitch-rate": { kp: 250, ki: 500, kd: 2.5 },
+  "roll-rate": { kp: 1000, ki: 350, kd: 10 },
+  "pitch-rate": { kp: 1000, ki: 350, kd: 10 },
   "yaw-rate": { kp: 120, ki: 16.7, kd: 0 },
 };
 

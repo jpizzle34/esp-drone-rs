@@ -44,7 +44,7 @@ Commands:
   pid                        Angle and rate PID gains (kp ki kd)
   pid defaults               Restore the saved boot defaults
   pid save                   Overwrite boot defaults with the applied gains
-  pid factory                Restore Crazyflie factory gains in RAM only
+  pid factory                Restore firmware factory gains in RAM only
   pid <loop> <kp> <ki> <kd>  Set roll, pitch, yaw, roll-rate, pitch-rate, or yaw-rate";
 
 /// Side effect requested after a command line is handled.

@@ -12,8 +12,9 @@ This list is **only** the order of pins down the **board’s left header**. It i
     LEFT HEADER (top → bottom)
     ─────────────────────────
     EN
-    VP, VN, D35          ← unused (input / ADC)
+    VP, VN               ← unused (input / ADC)
     D34  ── battery sense (1S divider)
+    D35  ── IMU INT (MPU-6050 data-ready)
     D32  ── M1  (motor 1 PWM)
     D33  ── M2  (motor 2 PWM)
     D25  ── M3  (motor 3 PWM)
@@ -38,6 +39,7 @@ All four motor wires leave the **same board header** (left). That has nothing to
 | **M4** | 26 | D26 | **Front-left** |
 | **SDA** | 14 | D14 | MPU-6050 SDA |
 | **SCL** | 13 | D13 | MPU-6050 SCL |
+| **INT** | 35 | D35 | MPU-6050 data-ready. Input-only. Required. |
 | **LED** | 27 | D27 | LED anode; cathode → GND |
 | **Battery** | 34 | D34 | 1S sense, ADC1 input-only |
 | **3V3** | — | right header 3V3 | MPU-6050 VCC |
@@ -126,6 +128,7 @@ SOT-23, marking **P2** facing you, pins down: **1 gate, 2 source, 3 drain**.
 
          D14 (SDA) ──────────────────────────► MPU-6050 SDA
          D13 (SCL) ──────────────────────────► MPU-6050 SCL
+         D35 (INT) ──────────────────────────► MPU-6050 INT
 
          D27 (LED) ──── LED anode; cathode ──► GND
 

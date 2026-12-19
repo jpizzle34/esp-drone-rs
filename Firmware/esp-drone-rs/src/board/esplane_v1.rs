@@ -8,6 +8,8 @@ pub const STATUS_LED: u8 = 2;
 pub const I2C0_SDA: u8 = 21;
 /// MPU-6050 I2C clock.
 pub const I2C0_SCL: u8 = 22;
+/// MPU-6050 data-ready interrupt. Matches ESP-Drone `MPU_PIN_INT` on ESPLANE_V1.
+pub const MPU_INT: u8 = 19;
 /// Motor M1 — LEDC ch0.
 pub const MOTOR_M1: u8 = 4;
 /// Motor M2 — LEDC ch1.

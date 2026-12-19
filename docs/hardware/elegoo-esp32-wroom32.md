@@ -18,7 +18,7 @@ To build this profile: set Cargo target to `xtensa-esp32-espidf`, `MCU=esp32` in
     VP  (GPIO36)    │                         │   D22  (SCL)  ← default I2C, not used in POC
     VN  (GPIO39)    │                         │   TX0 (GPIO1)  ⚠ USB serial
     D34             │                         │   RX0 (GPIO3)  ⚠ USB serial
-    D35             │                         │   D21  (SDA)  ← default I2C, not used in POC
+    D35  (IMU INT)  │                         │   D21  (SDA)  ← default I2C, not used in POC
     D32  (M1)       │                         │              D19
     D33  (M2)       │                         │              D18
     D25  (M3)       │                         │              D5
@@ -49,6 +49,7 @@ To build this profile: set Cargo target to `xtensa-esp32-espidf`, `MCU=esp32` in
 | Status LED | 27 | D27 | External LED, cathode to GND |
 | I2C SDA | 14 | D14 | MPU-6050 |
 | I2C SCL | 13 | D13 | MPU-6050 |
+| IMU INT | 35 | D35 | MPU-6050 data-ready. Input-only. Required. |
 | Motor M1 | 32 | D32 | LEDC PWM — **front-right** |
 | Motor M2 | 33 | D33 | LEDC PWM — **back-right** |
 | Motor M3 | 25 | D25 | LEDC PWM — **back-left** |
@@ -66,6 +67,7 @@ Production PCB profile; firmware not implemented yet. Pin constants live in [`es
 | Status LED | 2 | D2 (onboard) | — |
 | I2C SDA | 21 | D21 | — |
 | I2C SCL | 22 | D22 | — |
+| IMU INT | 19 | D19 | MPU-6050 data-ready (C firmware `MPU_PIN_INT`) |
 | Motor M1 | 4 | D4 | front-right |
 | Motor M2 | 33 | D33 | back-right |
 | Motor M3 | 32 | D32 | back-left |

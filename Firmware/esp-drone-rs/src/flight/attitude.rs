@@ -1,6 +1,7 @@
 //! Angle → rate cascade.
 //!
-//! Gains are the ESP32 (non-S2) defaults from Crazyflie `pid.h` (GPL-3).
+//! Angle gains and yaw-rate stay the ESP32 (non-S2) Crazyflie `pid.h` defaults
+//! (GPL-3). Roll-rate and pitch-rate boot at `1000 350 10`.
 //! Angle error becomes a rate command; rate error against the gyro becomes an
 //! actuator on the Crazyflie uint16 thrust scale. The stabilizer converts that
 //! to percent. Roll and pitch stay in the MPU-6050 chip frame, same as Mahony.
@@ -18,7 +19,7 @@ pub const PID_GAIN_MAX: f32 = 5000.0;
 /// Crazyflie full-scale thrust. One count is `100 / 65535` percent.
 const THRUST_FULL_SCALE: f32 = 65535.0;
 
-/// ESP-Drone / Crazyflie defaults for the ESP32 target (`pid.h`, non-S2).
+/// Angle and yaw-rate defaults from Crazyflie `pid.h` (ESP32, non-S2).
 const ROLL_KP: f32 = 5.9;
 const ROLL_KI: f32 = 2.9;
 const ROLL_KD: f32 = 0.0;
@@ -34,14 +35,15 @@ const YAW_KI: f32 = 1.0;
 const YAW_KD: f32 = 0.35;
 const YAW_I_LIMIT: f32 = 360.0;
 
-const ROLL_RATE_KP: f32 = 250.0;
-const ROLL_RATE_KI: f32 = 500.0;
-const ROLL_RATE_KD: f32 = 2.5;
+/// Bench rate set for this airframe. Integrator limits stay the Crazyflie values.
+const ROLL_RATE_KP: f32 = 1000.0;
+const ROLL_RATE_KI: f32 = 350.0;
+const ROLL_RATE_KD: f32 = 10.0;
 const ROLL_RATE_I_LIMIT: f32 = 33.3;
 
-const PITCH_RATE_KP: f32 = 250.0;
-const PITCH_RATE_KI: f32 = 500.0;
-const PITCH_RATE_KD: f32 = 2.5;
+const PITCH_RATE_KP: f32 = 1000.0;
+const PITCH_RATE_KI: f32 = 350.0;
+const PITCH_RATE_KD: f32 = 10.0;
 const PITCH_RATE_I_LIMIT: f32 = 33.3;
 
 const YAW_RATE_KP: f32 = 120.0;
@@ -114,7 +116,7 @@ pub struct CascadeGains {
 }
 
 impl CascadeGains {
-    /// ESP32 (non-S2) Crazyflie defaults.
+    /// Firmware boot defaults: Crazyflie angle/yaw-rate, roll/pitch rate `1000 350 10`.
     pub fn defaults() -> Self {
         Self {
             roll: PidGains {
@@ -438,6 +440,8 @@ mod tests {
         let report = format_pid_report(&CascadeGains::defaults());
         assert!(report.starts_with("OK pid roll 5.9 2.9 0\n"));
         assert!(report.contains("\nOK pid yaw 6 1 0.35\n"));
+        assert!(report.contains("\nOK pid roll-rate 1000 350 10\n"));
+        assert!(report.contains("\nOK pid pitch-rate 1000 350 10\n"));
         assert!(report.contains("\nOK pid yaw-rate 120 16.7 0"));
         assert_eq!(format_gain(16.7), "16.7");
         assert_eq!(format_gain(250.0), "250");

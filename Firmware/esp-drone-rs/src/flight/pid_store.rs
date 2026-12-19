@@ -1,7 +1,7 @@
 //! Persist the six PID loops in NVS so a saved tune becomes the boot default.
 //!
 //! The blob is a small versioned record of the 18 Kp/Ki/Kd terms. Boot uses
-//! firmware Crazyflie defaults when the key is missing or the record fails
+//! firmware defaults when the key is missing or the record fails
 //! validation. `pid save` overwrites this record with the currently applied set.
 
 use esp_idf_svc::nvs::{EspDefaultNvs, EspDefaultNvsPartition};

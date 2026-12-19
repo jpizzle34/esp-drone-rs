@@ -10,6 +10,8 @@ const REG_SMPLRT_DIV: u8 = 0x19;
 const REG_CONFIG: u8 = 0x1A;
 const REG_GYRO_CONFIG: u8 = 0x1B;
 const REG_ACCEL_CONFIG: u8 = 0x1C;
+const REG_INT_PIN_CFG: u8 = 0x37;
+const REG_INT_ENABLE: u8 = 0x38;
 const REG_ACCEL_XOUT_H: u8 = 0x3B;
 const REG_PWR_MGMT_1: u8 = 0x6B;
 const REG_WHO_AM_I: u8 = 0x75;
@@ -25,6 +27,13 @@ const GYRO_FS_2000: u8 = 0x03;
 const ACCEL_FS_16: u8 = 0x03;
 /// 42 Hz DLPF — matches ESP-Drone default (not the optional 256 Hz path).
 const DLPF_BW_42: u8 = 0x03;
+/// With DLPF on, the gyro output rate is 1 kHz. Sample rate = 1 kHz / (1 + div).
+/// Divider 3 gives 250 Hz, matching the sample task and the stabilizer.
+const SMPLRT_DIV_250HZ: u8 = 3;
+/// Active high, push-pull, latched until any register read clears it.
+const INT_PIN_CFG_LATCHED: u8 = 0x30;
+/// Data-ready interrupt only.
+const INT_ENABLE_DATA_RDY: u8 = 0x01;
 
 const GYRO_LSB_PER_DEG_S: f32 = (2.0 * 2000.0) / 65536.0;
 const ACCEL_LSB_PER_G: f32 = (2.0 * 16.0) / 65536.0;
@@ -65,10 +74,14 @@ impl<'d> Mpu6050<'d> {
         FreeRtos::delay_ms(100);
         self.write_reg(REG_PWR_MGMT_1, 0x01)?;
         FreeRtos::delay_ms(100);
-        self.write_reg(REG_SMPLRT_DIV, 0)?;
+        self.write_reg(REG_SMPLRT_DIV, SMPLRT_DIV_250HZ)?;
         self.write_reg(REG_CONFIG, DLPF_BW_42)?;
         self.write_reg(REG_GYRO_CONFIG, GYRO_FS_2000 << 3)?;
         self.write_reg(REG_ACCEL_CONFIG, ACCEL_FS_16 << 3)?;
+        // Latch so a late sample task still sees INT high. The burst read of
+        // ACCEL_XOUT_H clears the latch (`INT_RD_CLEAR`).
+        self.write_reg(REG_INT_PIN_CFG, INT_PIN_CFG_LATCHED)?;
+        self.write_reg(REG_INT_ENABLE, INT_ENABLE_DATA_RDY)?;
         FreeRtos::delay_ms(50);
 
         log::info!(

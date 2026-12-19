@@ -32,6 +32,9 @@ todos:
     - id: p3-att-imu-recover
       content: "In progress: att thrust was cutting motors because IMU recover() slept ~300 ms, past the 100 ms stale-sample disarm. Short I2C faults now only clear the FIFOs. Hardware retest still needed — a new SuperMini (USB serial D4:05:92:40:E1:A4, COM6) appeared 2026-12-19, then USB dropped during usbipd attach before flash."
       status: in_progress
+    - id: imu-data-ready-int
+      content: "Completed: 250 Hz IMU sample task waits on MPU-6050 data-ready. INT is SuperMini IO6 and Elegoo D35. Stabilizer stays 250 Hz. Hardware INT wire still needed (IO6 / D35)."
+      status: completed
     - id: board-layout-seam
       content: "Completed: shared LEDC motor wiring, chip-selected battery ADC calibration, and sdkconfig.defaults.<mcu>. Cargo target plus MCU selects the image. SuperMini is the default. A new same-chip layout is a BoardProfile. No runtime board switch."
       status: completed
@@ -63,8 +66,11 @@ todos:
       content: "Completed: user confirmed all four motors can spin. Earlier two/three-prop logs were mixer clamp on a nose-up hold, not a dead M4. Remaining issue is PID overshoot/instability, tracked under mixer check and tethered hover."
       status: completed
     - id: p3-tether-hover
-      content: "Not started: tethered hover, then rate-then-angle tune. Phase 3 exit. Airframe AUW is 90 g. 2026-12-19: user reports all motors spin but the craft is unstable and may overshoot. Do mixer sign check first, then rate then angle, props-off until tethered. Do not fly untethered. Boot gains stay Crazyflie ESP32 defaults until that tune. 2026-12-19 estimate: first tether start near rate 180 300 2.0; hover likely 55–75% thrust. Estimate is not a hover."
+      content: "Not started: tethered hover, then rate-then-angle tune. Phase 3 exit. Airframe AUW is 90 g. 2026-12-19: user reports all motors spin but the craft is unstable and may overshoot. Do mixer sign check first, then rate then angle, props-off until tethered. Do not fly untethered. 2026-12-19: firmware roll-rate/pitch-rate defaults are 1000 350 10. Angle loops and yaw-rate stay Crazyflie. Hover likely 55–75% thrust. Flash still needed; NVS save from an earlier tune would override the new defaults."
       status: pending
+    - id: pid-rate-defaults
+      content: "Completed: firmware roll-rate/pitch-rate defaults are 1000 350 10. Angle and yaw-rate stay Crazyflie. Dashboard PID_DEFAULTS and serial docs match. Flash still needed; an existing NVS save still boots until factory+save or chip erase."
+      status: completed
     - id: p4-wifi-crtp
       content: "Completed (firmware + dashboard): Phase 4 — WiFi SoftAP (ESP-DRONE_<MAC>, 192.168.43.42, UDP 2390/2399), CRTP link/platform/mem/param/log/RPYT/stop, 500 ms + station-disconnect watchdog, core 0/1 split, dashboard --link wifi with explicit Disarm. Hardware/phone flight check still needed."
       status: completed
@@ -112,7 +118,7 @@ Build **incrementally with quick wins first**. Each phase has a narrow scope, a 
 
 **End target:** Rust on ESP-IDF (`esp-idf-rs`), FreeRTOS underneath. **Default board:** ESP32-S3 SuperMini (`xtensa-esp32s3-espidf`). Elegoo ESP32-WROOM-32 stays as an alternate image. The stabilizer runs at **250 Hz** pinned to **Core 1** alongside the IMU sample task; WiFi/CRTP, serial REPL, USB failsafe, and battery monitor run on **Core 0**. A 1 kHz loop waits on a faster sensor.
 
-**Near-term focus:** Phases 0–2 are done. Phase 3 firmware is in; the flight exit is not. SuperMini boot on the physical board is confirmed (2026-12-19). Pack-powered LiteWing thrust works, and the user confirmed all four motors can spin. Mixer mapping looks correct. Remaining flight issue is PID overshoot. Next hardware with no flight: props-off mixer sign check (hold level, `att thrust 15`, low side speeds up), then a conservative rate-then-angle tune on a tether. Pack divider (`bat` — **IO10** on SuperMini, **D34** on Elegoo) is still unwired.
+**Near-term focus:** Phases 0–2 are done. Phase 3 firmware is in; the flight exit is not. SuperMini boot on the physical board is confirmed (2026-12-19). Pack-powered LiteWing thrust works, and the user confirmed all four motors can spin. Mixer mapping looks correct. Firmware roll-rate/pitch-rate defaults are now `1000 350 10`. IMU sampling is paced by MPU data-ready; wire INT (**IO6** on SuperMini, **D35** on Elegoo) before expecting live samples. Next hardware with no flight: props-off mixer sign check (hold level, `att thrust 15`, low side speeds up), then a tethered rate-then-angle tune. Pack divider (`bat` — **IO10** on SuperMini, **D34** on Elegoo) is still unwired.
 
 This file is the only task and decision log. Cursor rule `.cursor/rules/update-plan.mdc` requires updating it when a task is added, started, or completed: set the `todos` status, mark the phase or backlog row with `**Status:**`, and record decisions under `## Decisions`. YAML `pending` covers both **in progress** and **not started**; the todo text and the phase body say which.
 
@@ -120,6 +126,9 @@ This file is the only task and decision log. Cursor rule `.cursor/rules/update-p
 
 Newest first. One or two lines. Date is when the decision was recorded.
 
+- 2026-12-19: IMU sampling stays 250 Hz and is paced by the MPU-6050 data-ready interrupt. SuperMini INT is IO6; Elegoo INT is D35. Stabilizer stays 250 Hz. Chip sample divider is set so data-ready fires at 250 Hz.
+- 2026-12-19: Firmware roll-rate and pitch-rate defaults are `1000 350 10`. Angle loops and yaw-rate stay the Crazyflie numbers. `pid factory` restores this firmware set. A board that already saved NVS gains still boots those until `pid factory` + `pid save` or a chip erase.
+- 2026-12-19: User rate PID to keep: roll-rate and pitch-rate `1000 350 10` (P=1000, I=350, D=10). Yaw-rate and the angle loops were not given.
 - 2026-12-19: PID apply stays runtime-only. `pid save` and the dashboard **save default** button overwrite NVS boot defaults with the currently applied gains. `pid defaults` restores that saved set. Crazyflie factory numbers remain available with `pid factory` and are the boot set until the first save.
 - 2026-12-19: IMU dashboard will persist the live session on the host and export CSV (time series) plus JSONL (full event log) so a tune can be reviewed offline. Recording includes IMU samples, motor duties, commands, PID lines, and serial/WiFi text — not only the 200-line on-screen log.
 - 2026-12-19: PID estimate only, no flash. 90 g AUW on 8520 / 75 mm likely hovers near 55–75% `att thrust`. Conservative first-tether set: angle roll/pitch `5.0 2.0 0`, rate roll/pitch `180 300 2.0`, yaw-rate `100 16.7 0`. Boot gains stay Crazyflie ESP32 defaults until a tethered hover. Bench 2–13% holds are below hover and 0-clamp, so they do not finalize gains.
@@ -163,7 +172,7 @@ Newest first. One or two lines. Date is when the decision was recorded.
 | Item        | Header / GPIO                                         |
 | ----------- | ----------------------------------------------------- |
 | Status LED  | **D27 / GPIO 27** (external LED; onboard D2 not used) |
-| IMU I2C     | **D14 SDA, D13 SCL** (GPIO 14, 13)                    |
+| IMU I2C     | **D14 SDA, D13 SCL, D35 INT** (GPIO 14, 13, 35)       |
 | Motor M1–M4 | **D32, D33, D25, D26** (GPIO 32, 33, 25, 26)          |
 | Battery     | **D34 / GPIO 34** — ADC1, input-only. Divider not wired. |
 | 3V3 / GND   | Right **3V3** for IMU; **GND** on either header       |
@@ -180,7 +189,7 @@ flowchart LR
     mpu["MPU6050 breakout"]
     mot["SI2300 + motor"]
 
-    esp32 -->|"I2C D14/D13"| mpu
+    esp32 -->|"I2C D14/D13 + INT D35"| mpu
     esp32 -->|"LEDC D32 D33 D25 D26"| mot
 ```
 
@@ -335,6 +344,12 @@ espflash flash --monitor target/xtensa-esp32-espidf/debug/drone
 
 C reference, for the port: `[sensfusion6.c](Firmware/esp-drone/components/core/crazyflie/modules/src/sensfusion6.c)`, `[controller_pid.c](Firmware/esp-drone/components/core/crazyflie/modules/src/controller_pid.c)`, `[pid.c](Firmware/esp-drone/components/core/crazyflie/modules/src/pid.c)`, `[power_distribution_stock.c](Firmware/esp-drone/components/core/crazyflie/modules/src/power_distribution_stock.c)`, `[stabilizer.c](Firmware/esp-drone/components/core/crazyflie/modules/src/stabilizer.c)`.
 
+### IMU data-ready interrupt
+
+**Status:** completed (2026-12-19). Firmware waits on MPU INT. Hardware still needs the INT wire: SuperMini **IO6**, Elegoo **D35**. Stabilizer stays 250 Hz.
+
+The sample task used to poll I2C every 4 ms. The MPU now raises data-ready at 250 Hz (`SMPLRT_DIV` = 3). The sample task waits on that rising edge, then burst-reads. A missing edge holds the last attitude the same way a bad I2C read does.
+
 ### Attitude thrust cut on IMU recover
 
 **Status:** in progress. Firmware change is in the tree. Hardware retest is still open: a new SuperMini (USB serial `D4:05:92:40:E1:A4`, Windows COM6) was attached on 2026-12-19, then USB dropped during usbipd attach before the firmware could be flashed.
@@ -382,14 +397,16 @@ Positive roll drops the right side. Positive pitch raises the nose. Positive yaw
 
 **Status:** not started. Airframe all-up weight is 90 g. Hover and tune have not started.
 
-2026-12-19 user report: all motors spin, craft is unstable and looks like it may overshoot. Latest holds at 6–10% thrust show pitch crossing through level (`-4.8°` → `+6.3°` → `-3.5°`) and a later 6–9% hold with pitch about `-4.9°..+3.7°`, motors repeatedly at 0. Held-craft logs also wind the I-term (rear duties stay high at 2% stick). Boot gains are still Crazyflie ESP32 defaults: angle roll/pitch `5.9 2.9 0`, yaw `6 1 0.35`, rate roll/pitch `250 500 2.5`, yaw-rate `120 16.7 0`. No default-gain change this turn — the overshoot holds were well below hover, with 0-clamps, so a flash is not justified yet.
+2026-12-19 user report: all motors spin, craft is unstable and looks like it may overshoot. Latest holds at 6–10% thrust show pitch crossing through level (`-4.8°` → `+6.3°` → `-3.5°`) and a later 6–9% hold with pitch about `-4.9°..+3.7°`, motors repeatedly at 0. Held-craft logs also wind the I-term (rear duties stay high at 2% stick). At that time boot gains were Crazyflie ESP32 defaults: angle roll/pitch `5.9 2.9 0`, yaw `6 1 0.35`, rate roll/pitch `250 500 2.5`, yaw-rate `120 16.7 0`.
 
 2026-12-19 gain estimate (recommendation only, firmware unchanged): 90 g needs about 22.5 g per motor. Typical 8520 + 75 mm is ~35–55 g max, so hover is likely **55–75%** `att thrust`. Crazyflie 2.x is ~29 g with similar ~92 mm span; this craft is ~3× mass with slower 75 mm props and a 250 Hz loop (C reference is 500 Hz). Conservative first-tether `pid` set, applied at runtime after the mixer check: roll/pitch `5.0 2.0 0`, yaw `6 1 0.35`, roll-rate/pitch-rate `180 300 2.0`, yaw-rate `100 16.7 0`. If the tethered hover is sluggish and not oscillating, raise rate toward `220 400 2.5`. Bench-held overshoot at 2–13% cannot finalize gains.
+
+2026-12-19 firmware rate defaults: roll-rate and pitch-rate boot at **P=1000, I=350, D=10**. Angle roll/pitch stay `5.9 2.9 0`, yaw `6 1 0.35`, yaw-rate `120 16.7 0`. Integrator limits are unchanged. This is not a hover result. Flash the new image. If the board already saved a PID set in NVS, boot still uses that set until `pid factory` then `pid save`, or a chip erase.
 
 Safe tune path, props stay off until the tethered hover:
 
 1. Props-off mixer sign check: `arm`, `att on`, `att thrust 15`, hold level, tilt, low side speeds up.
-2. On the tether, start from the conservative set above (`pid roll-rate 180 300 2.0` and the same on `pitch-rate`). If it oscillates, lower **rate** roll/pitch further. Do not raise gains on the first hover. Revert with `pid defaults`.
+2. On the tether, boot rate is `1000 350 10` on roll-rate and pitch-rate. If it oscillates, lower **rate** roll/pitch. Revert with `pid defaults`. Persist a keeper with `pid save`.
 3. Then angle P, still conservative.
 4. Tethered hover only. USB unplug must cut the motors. No untethered flight. Measure hover `att thrust` on that tether.
 
@@ -480,7 +497,7 @@ The IMU dashboard records the full host session from startup: IMU samples, batte
 
 **Status:** completed (2026-12-19). Firmware and dashboard code are in the tree. Flash the new image, apply a set, save default, reboot, and confirm `pid` still shows the saved gains.
 
-Dashboard **apply** still writes live gains only. **save default** (`pid save`) stores the currently applied set in NVS and that set becomes the boot default. **defaults** restores the saved boot set. `pid factory` puts Crazyflie numbers back in RAM without writing flash.
+Dashboard **apply** still writes live gains only. **save default** (`pid save`) stores the currently applied set in NVS and that set becomes the boot default. **defaults** restores the saved boot set. `pid factory` puts the firmware factory numbers back in RAM without writing flash. Roll-rate and pitch-rate factory gains are `1000 350 10`.
 
 ---
 
@@ -490,7 +507,7 @@ Dashboard **apply** still writes live gains only. **save default** (`pid save`) 
 
 The firmware default image is the ESP32-S3 SuperMini (`xtensa-esp32s3-espidf`, `MCU=esp32s3`, feature `board-esp32s3-supermini`). ESP32-S3 is Xtensa LX7. Console is USB Serial/JTAG on the Type-C port. Wokwi still has no S3 SuperMini part; the sim keeps ESP32-S3-DevKitC-1 on the same pins, with a draft board SVG in `Firmware/esp-drone-rs/boards/esp32s3-supermini/`. README and `docs/hardware/` match this default.
 
-Pin map (`docs/hardware/esp32s3-supermini.md`): motors IO5 (M1), IO8 (M2), IO9 (M3), IO4 (M4), IMU SDA IO11 / SCL IO12, battery IO10 (ADC1, same 10 kΩ / 10 kΩ divider), status LED IO13. GPIO 3 is unused.
+Pin map (`docs/hardware/esp32s3-supermini.md`): motors IO5 (M1), IO8 (M2), IO9 (M3), IO4 (M4), IMU SDA IO11 / SCL IO12 / INT IO6, battery IO10 (ADC1, same 10 kΩ / 10 kΩ divider), status LED IO13. GPIO 3 is unused.
 
 The Elegoo profile stays in the tree and builds only with the ESP32 target. This is a different board from `p5-esp-fly-s3`. The props-off mixer check stays open. Physical boot on the SuperMini board is still open.
 

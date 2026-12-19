@@ -5,11 +5,13 @@
 //!
 //! GPIO numbers match ESP32-DevKitC and other WROOM-32 clones; silkscreen `D32` = GPIO 32.
 
-use esp_idf_hal::gpio::{Gpio13, Gpio14, Gpio25, Gpio26, Gpio27, Gpio32, Gpio33, Gpio34, Pins};
+use esp_idf_hal::gpio::{
+    Gpio13, Gpio14, Gpio25, Gpio26, Gpio27, Gpio32, Gpio33, Gpio34, Gpio35, Pins, Pull,
+};
 use esp_idf_hal::ledc::LEDC;
 
 use crate::board::profile::{BoardPin, BoardProfile, PeripheralPins};
-use crate::drivers::imu::{wire_i2c_bus, ImuWiring, Mpu6050, DEFAULT_ADDR};
+use crate::drivers::imu::{wire_i2c_bus, ImuWiring, Mpu6050, WiredImu, DEFAULT_ADDR};
 use crate::drivers::motors::{
     assert_gpio_order, assert_slot_order, assert_table_gpio_order, build_table, wire_ledc_motors,
     MotorMeta, MotorPinMeta, MotorWiring, Motors,
@@ -33,6 +35,11 @@ const IMU_SDA: BoardPin = BoardPin {
 const IMU_SCL: BoardPin = BoardPin {
     gpio: 13,
     header: "D13",
+};
+/// Input-only. Classic ESP32 GPIO 34–39 have no internal pulls.
+const IMU_INT: BoardPin = BoardPin {
+    gpio: 35,
+    header: "D35",
 };
 /// 1S pack sense. Input-only ADC1 pin. 10 kΩ / 10 kΩ divider, not the cell itself.
 const BATTERY_SENSE: BoardPin = BoardPin {
@@ -86,10 +93,11 @@ impl MotorWiring for MotorPins {
     }
 }
 
-/// MPU-6050 I2C on D14 (SDA) / D13 (SCL).
+/// MPU-6050 I2C on D14 (SDA) / D13 (SCL), data-ready INT on D35.
 pub struct ImuPins {
     pub sda: Gpio14<'static>,
     pub scl: Gpio13<'static>,
+    pub int: Gpio35<'static>,
 }
 
 /// All drone peripherals for `POC_LEFT_HEADER`, claimed from HAL [`Pins`].
@@ -115,6 +123,7 @@ impl DronePins {
             imu: ImuPins {
                 sda: pins.gpio14,
                 scl: pins.gpio13,
+                int: pins.gpio35,
             },
             battery: pins.gpio34,
         }
@@ -122,12 +131,19 @@ impl DronePins {
 }
 
 impl ImuWiring for ImuPins {
+    type IntPin = Gpio35<'static>;
+    // GPIO35 has no internal pull-up or pull-down.
+    const INT_PULL: Pull = Pull::Floating;
+
     fn wire<I2C: esp_idf_hal::i2c::I2c + 'static>(
         self,
         i2c: I2C,
-    ) -> anyhow::Result<Mpu6050<'static>> {
+    ) -> anyhow::Result<WiredImu<Self::IntPin>> {
         let i2c = wire_i2c_bus(i2c, self.sda, self.scl)?;
-        Ok(Mpu6050::new(i2c, DEFAULT_ADDR))
+        Ok(WiredImu {
+            mpu: Mpu6050::new(i2c, DEFAULT_ADDR),
+            int_pin: self.int,
+        })
     }
 }
 
@@ -161,6 +177,10 @@ impl BoardProfile for ElegooPoc {
         (IMU_SDA, IMU_SCL)
     }
 
+    fn imu_int() -> BoardPin {
+        IMU_INT
+    }
+
     fn battery_sense() -> BoardPin {
         BATTERY_SENSE
     }
@@ -175,18 +195,21 @@ impl BoardProfile for ElegooPoc {
 
     fn log_pinout() {
         let (imu_sda, imu_scl) = Self::imu_i2c();
+        let imu_int = Self::imu_int();
         let status = Self::status_led();
 
         log::info!("Board: {} ({})", Self::BOARD_NAME, Self::PIN_PROFILE);
         let battery = Self::battery_sense();
         log::info!(
-            "Status LED: GPIO{} ({}, external) | IMU (I2C): SDA=GPIO{} ({}), SCL=GPIO{} ({})",
+            "Status LED: GPIO{} ({}, external) | IMU: SDA=GPIO{} ({}), SCL=GPIO{} ({}), INT=GPIO{} ({})",
             status.gpio,
             status.header,
             imu_sda.gpio,
             imu_sda.header,
             imu_scl.gpio,
             imu_scl.header,
+            imu_int.gpio,
+            imu_int.header,
         );
         log::info!(
             "Battery: GPIO{} ({}) — 1S divider ×2, ADC1",
@@ -213,6 +236,7 @@ const _: () = {
     assert!(STATUS_LED.gpio == 27);
     assert!(IMU_SDA.gpio == 14);
     assert!(IMU_SCL.gpio == 13);
+    assert!(IMU_INT.gpio == 35);
     assert!(BATTERY_SENSE.gpio == 34);
     assert_slot_order(&MOTOR_TABLE);
     assert_gpio_order(&ElegooPoc::MOTOR_GPIO_ORDER, &MOTOR_PIN_META);

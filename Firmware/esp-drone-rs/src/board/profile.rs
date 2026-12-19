@@ -46,6 +46,7 @@ pub trait BoardProfile {
     fn take(pins: Pins) -> Self::Pins;
     fn status_led() -> BoardPin;
     fn imu_i2c() -> (BoardPin, BoardPin);
+    fn imu_int() -> BoardPin;
     fn battery_sense() -> BoardPin;
     #[allow(dead_code)] // part of the board contract; used when adding new profiles
     fn motor_pin_meta() -> &'static [MotorPinMeta; 4];

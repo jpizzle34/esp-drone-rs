@@ -19,7 +19,7 @@ After reset the firmware boots **disarmed** — motors stay off until `arm`. On 
 4. Serial REPL starts (`Serial command task ready — disarmed; type 'help'`)
 5. Status LED — two quick blinks, then 500 ms heartbeat
 
-The IMU samples at **250 Hz** in the background (Mahony roll/pitch/yaw). Positive yaw is nose right: gyro Z is negated from the MPU-6050 chip sign so the stream, fusion, and stabilizer share that convention. Lines **do not print** until `imu on`. Gyro bias is averaged at boot — leave the board still for about a second after reset. Yaw has no magnetometer and will drift. `imu cal` repeats the bias average and re-aligns roll/pitch to gravity. Bad I2C / all-zero samples are rejected: fusion and the last good attitude are held until the sensor recovers. A short glitch only clears the I2C FIFOs; a full MPU re-init waits until the fault has lasted long enough that attitude mode has already cut the motors.
+The IMU samples at **250 Hz** in the background (Mahony roll/pitch/yaw), paced by the MPU-6050 data-ready interrupt (**IO6** on SuperMini, **D35** on Elegoo). Positive yaw is nose right: gyro Z is negated from the MPU-6050 chip sign so the stream, fusion, and stabilizer share that convention. Lines **do not print** until `imu on`. Gyro bias is averaged at boot — leave the board still for about a second after reset. Yaw has no magnetometer and will drift. `imu cal` repeats the bias average and re-aligns roll/pitch to gravity. Bad I2C / all-zero samples, or a missing INT edge, are rejected: fusion and the last good attitude are held until the sensor recovers. A short glitch only clears the I2C FIFOs; a full MPU re-init waits until the fault has lasted long enough that attitude mode has already cut the motors.
 
 ## Arming gate (Phase 2)
 
@@ -65,9 +65,9 @@ The IMU samples at **250 Hz** in the background (Mahony roll/pitch/yaw). Positiv
 | `att pitch <deg>` | Pitch setpoint, **-30..+30** (nose up is +) |
 | `att yaw <deg>` | Yaw setpoint in degrees |
 | `pid` | Angle and rate PID gains (kp ki kd) |
-| `pid defaults` | Restore the saved boot defaults (Crazyflie factory gains until the first `pid save`) |
+| `pid defaults` | Restore the saved boot defaults (firmware factory gains until the first `pid save`) |
 | `pid save` | Overwrite the boot defaults with the currently applied gains |
-| `pid factory` | Restore Crazyflie factory gains in RAM only — `pid save` after that to keep them |
+| `pid factory` | Restore firmware factory gains in RAM only — `pid save` after that to keep them |
 | `pid <loop> <kp> <ki> <kd>` | Set one loop: `roll`, `pitch`, `yaw`, `roll-rate`, `pitch-rate`, `yaw-rate` |
 
 IMU lines use plain `println!` (no log prefix) while streaming so the monitor stays readable.
@@ -134,15 +134,15 @@ att thr 20% sp=+0.0/+0.0/+12.3 meas=+1.2/-0.4/+12.1 | M1=22 M2=22 M3=18 M4=18
 
 ## PID gains (`pid`)
 
-The attitude cascade is an angle loop into a rate loop, for roll, pitch, and yaw. Boot gains are the last `pid save` set, or the ESP32 Crazyflie factory numbers if nothing has been saved. `pid <loop> …` and the dashboard **apply** button change the live gains only. `pid save` (dashboard **save default**) writes the applied set to NVS so the next boot uses it. Gains can be changed while disarmed or while attitude mode is running. The stabilizer copies them on its next tick. Changing a loop clears that loop's integrator so a new Ki does not dump the old accumulated error. Integrator limits stay at the firmware defaults. Each gain must be **0–5000**.
+The attitude cascade is an angle loop into a rate loop, for roll, pitch, and yaw. Boot gains are the last `pid save` set, or the firmware factory numbers if nothing has been saved: angle roll/pitch `5.9 2.9 0`, yaw `6 1 0.35`, roll-rate/pitch-rate `1000 350 10`, yaw-rate `120 16.7 0`. `pid <loop> …` and the dashboard **apply** button change the live gains only. `pid save` (dashboard **save default**) writes the applied set to NVS so the next boot uses it. Gains can be changed while disarmed or while attitude mode is running. The stabilizer copies them on its next tick. Changing a loop clears that loop's integrator so a new Ki does not dump the old accumulated error. Integrator limits stay at the firmware defaults. Each gain must be **0–5000**.
 
 ```text
 > pid
 OK pid roll 5.9 2.9 0
 OK pid pitch 5.9 2.9 0
 OK pid yaw 6 1 0.35
-OK pid roll-rate 250 500 2.5
-OK pid pitch-rate 250 500 2.5
+OK pid roll-rate 1000 350 10
+OK pid pitch-rate 1000 350 10
 OK pid yaw-rate 120 16.7 0
 > pid roll 6 2.9 0
 OK pid roll 6 2.9 0
@@ -153,7 +153,7 @@ OK pid saved
 > pid defaults
 ```
 
-`pid defaults` restores the saved boot set and prints the six lines again. `pid factory` puts the Crazyflie numbers back in RAM without touching flash. The IMU dashboard has **apply** (runtime only), **save default**, and **defaults**. A normal firmware flash keeps NVS; a chip erase returns boot gains to the Crazyflie factory set.
+`pid defaults` restores the saved boot set and prints the six lines again. `pid factory` puts the firmware factory numbers back in RAM without touching flash. The IMU dashboard has **apply** (runtime only), **save default**, and **defaults**. A normal firmware flash keeps NVS; a chip erase returns boot gains to the firmware factory set.
 
 **Echo:** command mode echoes typed characters over serial (helps Wokwi). Joystick mode does not. If letters appear **twice** on a USB serial monitor, disable local echo in that app.
 

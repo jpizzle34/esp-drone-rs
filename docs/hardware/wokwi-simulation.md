@@ -60,6 +60,7 @@ SOT-23 pin order, marking facing you: pin 1 gate, pin 2 source, pin 3 drain. The
 | Battery | 10 | IO10 | — | Potentiometer SIG (÷2 mid-point stand-in) |
 | IMU SDA | 11 | IO11 | — | MPU-6050 SDA |
 | IMU SCL | 12 | IO12 | — | MPU-6050 SCL |
+| IMU INT | 6 | IO6 | — | MPU-6050 INT (data-ready) |
 
 Motors are custom **`chip-dc-motor`** parts (8520 coreless, 48×48 spinning prop). PWM is **15 kHz LEDC** from firmware — same as hardware.
 
@@ -126,7 +127,8 @@ Full command list: [serial-commands.md](./serial-commands.md).
 | No `>` prompt | Wait for `Serial command task ready`; click serial monitor input |
 | Motors never spin | Type `arm` first, then `motor 2 30` or `joy on` |
 | Wrong motor order | Compare labels M1–M4 with [esp32s3-supermini.md](./esp32s3-supermini.md) |
-| IMU init failed | Add MPU-6050 (SDA→GPIO11, SCL→GPIO12, VCC→3V3, GND) or ignore for motor-only tests |
+| IMU init failed | Add MPU-6050 (SDA→GPIO11, SCL→GPIO12, INT→GPIO6, VCC→3V3, GND) or ignore for motor-only tests |
+| IMU INT wait failed | MPU INT must reach GPIO6. Without that edge the sample task holds the last attitude |
 | `bat` says `no pack` / `unwired` with a mid-pack voltage | IO10 needs the pot (`pot_bat`). Restart the sim after diagram edits. Knob too low (&lt; ~2.9 V pack) also looks like no pack. Large knob swings during the first second delay latch |
 | Battery / 10 kΩ divider does nothing | Expected — Wokwi ignores resistor dividers on ADC pins; use the pot mid-point stand-in |
 | Multiple motors spin together | Wiring fault in diagram — each GPIO must drive only one SI2300 gate |

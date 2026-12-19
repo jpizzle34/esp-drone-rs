@@ -14,9 +14,10 @@ Console and flash are the USB-C port (USB Serial/JTAG on GPIO 19 and 20). Unplug
 | Battery | 10 | IO10 | ADC1. 10 kΩ / 10 kΩ divider, 100 nF to GND |
 | IMU SDA | 11 | IO11 | MPU-6050 |
 | IMU SCL | 12 | IO12 | MPU-6050 |
+| IMU INT | 6 | IO6 | MPU-6050 data-ready. Required. |
 | Status LED | 13 | IO13 | External LED, cathode to GND |
 
-GPIO 3 is unused (strapping). GPIO 19 and 20 stay on USB.
+GPIO 3 is unused (strapping). GPIO 19 and 20 stay on USB. The sample task waits on INT; leave IO6 unwired and the IMU holds the last attitude.
 
 From above, M1 and M3 spin clockwise and M4 and M2 spin counterclockwise. Positive yaw (nose right) speeds up M2 and M4.
 

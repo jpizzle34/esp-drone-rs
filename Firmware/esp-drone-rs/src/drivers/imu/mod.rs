@@ -5,6 +5,7 @@
 //! Reference C: `Firmware/esp-drone/components/drivers/i2c_devices/mpu6050/`
 
 mod mpu6050;
+mod ready;
 mod wiring;
 
 use std::time::Duration;
@@ -14,7 +15,8 @@ use esp_idf_hal::i2c::{I2c, I2cConfig, I2cDriver};
 use esp_idf_hal::units::Hertz;
 
 pub use mpu6050::{ImuSample, Mpu6050, DEFAULT_ADDR};
-pub use wiring::ImuWiring;
+pub use ready::DataReady;
+pub use wiring::{ImuWiring, WiredImu};
 
 /// Wire I2C at 400 kHz with internal pull-ups (breakout boards usually have external ones too).
 pub(crate) fn wire_i2c_bus<'d, I2C, SDA, SCL>(

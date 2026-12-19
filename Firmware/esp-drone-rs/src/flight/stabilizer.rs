@@ -121,14 +121,14 @@ impl AttitudeService {
         Ok(format_pid_report(&gains))
     }
 
-    /// Restore the boot defaults (saved NVS set, or Crazyflie factory) and report them.
+    /// Restore the boot defaults (saved NVS set, or firmware factory) and report them.
     pub fn reset_pid(&self) -> Result<String, String> {
         let defaults = *self.lock_boot_defaults()?;
         self.replace_gains(defaults)?;
         self.pid_report()
     }
 
-    /// Restore the ESP32 Crazyflie factory gains in RAM. Does not change NVS.
+    /// Restore the firmware factory gains in RAM. Does not change NVS.
     pub fn factory_pid(&self) -> Result<String, String> {
         self.replace_gains(CascadeGains::defaults())?;
         self.pid_report()
@@ -598,11 +598,11 @@ fn load_boot_gains(nvs: EspDefaultNvsPartition) -> (CascadeGains, Option<Arc<Mut
             saved
         }
         Ok(None) => {
-            log::info!("PID boot defaults at Crazyflie factory gains");
+            log::info!("PID boot defaults at firmware factory gains");
             CascadeGains::defaults()
         }
         Err(err) => {
-            log::warn!("PID NVS read failed ({err:#}) — using Crazyflie factory gains");
+            log::warn!("PID NVS read failed ({err:#}) — using firmware factory gains");
             CascadeGains::defaults()
         }
     };

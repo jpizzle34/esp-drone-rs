@@ -1,4 +1,4 @@
-//! IMU sample task — 250 Hz read, gyro bias, Mahony attitude.
+//! IMU sample task — 250 Hz read paced by MPU data-ready, gyro bias, Mahony attitude.
 //!
 //! The serial stream is off by default. Sampling and fusion run either way so
 //! `imu` can report the latest attitude.
@@ -15,19 +15,21 @@ use esp_idf_hal::delay::FreeRtos;
 use esp_idf_hal::i2c::I2c;
 
 use crate::board::{ActiveBoard, BoardProfile};
-use crate::drivers::imu::{ImuSample, ImuWiring, Mpu6050};
+use crate::drivers::imu::{DataReady, ImuSample, ImuWiring, Mpu6050};
 use crate::estimation::{AttitudeDeg, Mahony};
 use crate::safety::{log_here, pin_next_thread, FLIGHT_CORE};
 
 /// Default IMU log rate when `imu on` is used without an explicit hz (`10 Hz`).
 pub const DEFAULT_STREAM_HZ: u32 = 10;
 
-/// Continuous sample rate. The DLPF is 42 Hz; 250 Hz keeps the latest sample fresh.
+/// Continuous sample rate. The MPU divider and data-ready INT run at this rate.
 pub const SAMPLE_HZ: u32 = 250;
 
 const MIN_STREAM_HZ: u32 = 1;
 const MAX_STREAM_HZ: u32 = 100;
 const SAMPLE_PERIOD_MS: u32 = 1000 / SAMPLE_HZ;
+/// Longer than one sample period so a late edge is not treated as a bus fault.
+const INT_WAIT_MS: u32 = 20;
 
 /// Thrown away after init — the first conversions are often zero.
 const CAL_DISCARD: u32 = 16;
@@ -104,15 +106,21 @@ where
     I2C: I2c + 'static,
 {
     let (imu_sda, imu_scl) = ActiveBoard::imu_i2c();
+    let imu_int = ActiveBoard::imu_int();
     log::info!(
-        "IMU I2C: SDA=GPIO{} ({}), SCL=GPIO{} ({})",
+        "IMU: SDA=GPIO{} ({}), SCL=GPIO{} ({}), INT=GPIO{} ({})",
         imu_sda.gpio,
         imu_sda.header,
         imu_scl.gpio,
         imu_scl.header,
+        imu_int.gpio,
+        imu_int.header,
     );
 
-    let mut mpu = imu_pins.wire(i2c)?;
+    let wired = imu_pins.wire(i2c)?;
+    let mut mpu = wired.mpu;
+    let int_pin = wired.int_pin;
+    let int_pull = P::INT_PULL;
     if let Err(err) = mpu.init() {
         log::warn!("IMU init failed — continuing without sensor: {err:#}");
         return Ok(None);
@@ -137,9 +145,16 @@ where
         cal_request: Arc::new(AtomicBool::new(false)),
         latest: Arc::new(Mutex::new(None)),
     };
-    let _imu_task = spawn_sample_task(mpu, fusion, cal.bias_dps, service.clone())?;
+    let _imu_task = spawn_sample_task(
+        mpu,
+        int_pin,
+        int_pull,
+        fusion,
+        cal.bias_dps,
+        service.clone(),
+    )?;
     log::info!(
-        "IMU ready ({SAMPLE_HZ} Hz Mahony) — serial: 'imu on' to stream, 'imu cal' to re-zero"
+        "IMU ready ({SAMPLE_HZ} Hz Mahony, data-ready INT) — serial: 'imu on' to stream, 'imu cal' to re-zero"
     );
     Ok(Some(service))
 }
@@ -190,12 +205,17 @@ fn log_bias(cal: &GyroCal) {
     }
 }
 
-fn spawn_sample_task(
+fn spawn_sample_task<INT>(
     mpu: Mpu6050<'static>,
+    int_pin: INT,
+    int_pull: esp_idf_hal::gpio::Pull,
     fusion: Mahony,
     bias: [f32; 3],
     service: ImuService,
-) -> anyhow::Result<JoinHandle<()>> {
+) -> anyhow::Result<JoinHandle<()>>
+where
+    INT: esp_idf_hal::gpio::InputPin + Send + 'static,
+{
     pin_next_thread(FLIGHT_CORE);
     thread::Builder::new()
         .name("imu_sample".into())
@@ -208,6 +228,14 @@ fn spawn_sample_task(
             let mut last = Instant::now();
             let mut samples_since_print: u32 = 0;
             let mut read_failures: u32 = 0;
+            // Notification binds to this thread, so the waiter is created here.
+            let mut ready = match DataReady::new(int_pin, int_pull) {
+                Ok(ready) => ready,
+                Err(err) => {
+                    log::error!("IMU INT setup failed: {err:#}");
+                    return;
+                }
+            };
 
             loop {
                 if service.cal_request.swap(false, Ordering::Relaxed) {
@@ -235,7 +263,24 @@ fn spawn_sample_task(
                     continue;
                 }
 
-                let started = Instant::now();
+                match ready.wait(INT_WAIT_MS) {
+                    Ok(()) => {}
+                    Err(err) => {
+                        read_failures = read_failures.saturating_add(1);
+                        last = Instant::now();
+                        if read_failures == 1 {
+                            log::warn!("IMU INT wait failed — holding last attitude: {err:#}");
+                        }
+                        handle_bus_fault(
+                            &mut mpu,
+                            &service,
+                            read_failures,
+                            &err,
+                        );
+                        continue;
+                    }
+                }
+
                 match read_valid_sample(&mut mpu) {
                     Ok(sample) => {
                         if read_failures >= BUS_RECOVER_AFTER {
@@ -290,53 +335,54 @@ fn spawn_sample_task(
                         let persist = read_failures == BUS_RECOVER_AFTER
                             || (read_failures > BUS_RECOVER_AFTER && read_failures % 50 == 0);
                         if persist {
-                            log::error!(
-                                "IMU fault ({read_failures}) — holding last attitude: {err:#}"
-                            );
-                            // Full MPU re-init sleeps ~300 ms. The stabilizer
-                            // cuts motors if a sample is older than 100 ms, so
-                            // a short glitch only clears the I2C FIFOs and retries.
-                            let reinit = read_failures >= BUS_WIRING_HINT_AFTER;
-                            if service.stream_enabled.load(Ordering::Relaxed) {
-                                if reinit {
-                                    println!(
-                                        "IMU fault ({read_failures}) — holding last attitude (check SDA/SCL/3V3/GND)"
-                                    );
-                                } else {
-                                    println!(
-                                        "IMU fault ({read_failures}) — holding last attitude, clearing I2C bus"
-                                    );
-                                }
-                            }
-                            if reinit {
-                                match mpu.recover() {
-                                    Ok(()) => {
-                                        log::warn!(
-                                            "IMU sensor reset after {read_failures} bad reads"
-                                        )
-                                    }
-                                    Err(reset_err) => {
-                                        log::error!("IMU sensor reset failed: {reset_err:#}")
-                                    }
-                                }
-                            } else {
-                                mpu.clear_bus();
-                                log::warn!(
-                                    "IMU I2C FIFOs cleared after {read_failures} bad reads"
-                                );
-                            }
+                            handle_bus_fault(&mut mpu, &service, read_failures, &err);
                             last = Instant::now();
                         }
                     }
                 }
-
-                let elapsed = started.elapsed().as_millis() as u32;
-                if elapsed < SAMPLE_PERIOD_MS {
-                    FreeRtos::delay_ms(SAMPLE_PERIOD_MS - elapsed);
-                }
             }
         })
         .map_err(|err| anyhow::anyhow!("failed to spawn IMU sample task: {err}"))
+}
+
+fn handle_bus_fault(
+    mpu: &mut Mpu6050<'static>,
+    service: &ImuService,
+    read_failures: u32,
+    err: &anyhow::Error,
+) {
+    let persist = read_failures == BUS_RECOVER_AFTER
+        || (read_failures > BUS_RECOVER_AFTER && read_failures % 50 == 0);
+    if !persist {
+        return;
+    }
+    log::error!("IMU fault ({read_failures}) — holding last attitude: {err:#}");
+    // Full MPU re-init sleeps ~300 ms. The stabilizer
+    // cuts motors if a sample is older than 100 ms, so
+    // a short glitch only clears the I2C FIFOs and retries.
+    let reinit = read_failures >= BUS_WIRING_HINT_AFTER;
+    if service.stream_enabled.load(Ordering::Relaxed) {
+        if reinit {
+            println!(
+                "IMU fault ({read_failures}) — holding last attitude (check SDA/SCL/INT/3V3/GND)"
+            );
+        } else {
+            println!("IMU fault ({read_failures}) — holding last attitude, clearing I2C bus");
+        }
+    }
+    if reinit {
+        match mpu.recover() {
+            Ok(()) => {
+                log::warn!("IMU sensor reset after {read_failures} bad reads")
+            }
+            Err(reset_err) => {
+                log::error!("IMU sensor reset failed: {reset_err:#}")
+            }
+        }
+    } else {
+        mpu.clear_bus();
+        log::warn!("IMU I2C FIFOs cleared after {read_failures} bad reads");
+    }
 }
 
 fn correct_gyro(sample: &ImuSample, bias: [f32; 3]) -> [f32; 3] {
