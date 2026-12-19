@@ -18,9 +18,10 @@ use esp_idf_hal::adc::{AdcChannel, ADC1, ADCU1};
 use esp_idf_hal::delay::FreeRtos;
 use esp_idf_hal::gpio::ADCPin;
 
-use crate::safety::{DisarmReason, MotorGate};
+use crate::safety::{log_here, pin_next_thread, DisarmReason, MotorGate, RADIO_CORE};
 
-use monitor::{pack_volts, Cut, Monitor, PackState, Step, SAMPLE_PERIOD_MS};
+pub use monitor::PackState;
+use monitor::{pack_volts, Cut, Monitor, Step, SAMPLE_PERIOD_MS};
 
 /// 10 Hz task, so ten passes is the 1 Hz dashboard line when telemetry is on.
 const TELEMETRY_EVERY: u32 = 1_000 / SAMPLE_PERIOD_MS;
@@ -97,6 +98,12 @@ impl BatteryService {
         }
     }
 
+    /// Latest pack reading (`volts`, `state`, `have_sample`) for telemetry logs.
+    pub fn reading(&self) -> (f32, PackState, bool) {
+        let r = self.snapshot();
+        (r.volts, r.state, r.have_sample)
+    }
+
     fn snapshot(&self) -> Reading {
         self.inner
             .lock()
@@ -140,10 +147,12 @@ where
     };
     let published = service.clone();
 
+    pin_next_thread(RADIO_CORE);
     let task = thread::Builder::new()
         .name("battery".into())
         .stack_size(8192)
         .spawn(move || {
+            log_here("battery");
             let _driver = driver;
             run(channel, published, gate, stop_attitude);
         })

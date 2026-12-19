@@ -2,7 +2,7 @@
 
 Rust firmware for an ESP32 quadcopter, built on [ESP-IDF](https://docs.espressif.com/projects/esp-idf/) via the [esp-rs](https://github.com/esp-rs) toolchain. This repo is a fork of the [ESP-FLY](https://www.seeedstudio.com/) / ESP-Drone ecosystem; active development is the Rust crate in `Firmware/esp-drone-rs/`. The original C firmware in `Firmware/esp-drone/` is kept for reference only.
 
-**Current firmware:** default image is **ESP32-S3 Type-C SuperMini** (`board-esp32s3-supermini`, `xtensa-esp32s3-espidf`). Boots **disarmed** to a serial REPL, **arming gate** (`arm` / `disarm`), joystick mode (`joy on` when armed), IMU ready with stream **off by default**, and attitude mode (`att on` when armed — thrust stays 0 until `att thrust`). Status LED on **IO13**. Commands: [docs/hardware/serial-commands.md](docs/hardware/serial-commands.md).
+**Current firmware:** default image is **ESP32-S3 Type-C SuperMini** (`board-esp32s3-supermini`, `xtensa-esp32s3-espidf`). Boots **disarmed** to a serial REPL and **WiFi SoftAP + CRTP** (`ESP-DRONE_<MAC>`, pass `12345678`, `192.168.43.42`, UDP `2390`/`2399`). Dual-core split: IMU + 250 Hz stabilizer pinned to **Core 1**; WiFi/CRTP, serial REPL, USB failsafe, and battery monitor pinned to **Core 0**. **Arming gate** (`arm` / `disarm`), joystick mode (`joy on` when armed), IMU ready with stream **off by default**, attitude mode (`att on` when armed — thrust stays 0 until `att thrust`), and a **500 ms radio link-loss watchdog** (also disarms immediately if the WiFi station disconnects). Status LED on **IO13**. Commands & WiFi details: [docs/hardware/serial-commands.md](docs/hardware/serial-commands.md).
 
 ---
 
@@ -259,7 +259,7 @@ If the MPU-6050 is not connected, motor commands still work when armed; `imu` re
 
 For **LED-only** GPIO checks or longer bench sequences, see [docs/hardware/motor-led-flash-test.md](docs/hardware/motor-led-flash-test.md).
 
-**Safety:** motors are **disarmed at boot** — type `arm` before spin tests; `disarm` or `stop` kills PWM immediately. On the SuperMini, unplugging USB-C after the host has been seen also cuts the motors. Hold the frame down on hardware.
+**Safety:** motors are **disarmed at boot** — type `arm` (or send a zero-thrust unlock then non-zero thrust over WiFi/CRTP) before spin tests; `disarm` or `stop` kills PWM immediately. On the SuperMini, unplugging USB-C after the host has been seen cuts the motors while radio is idle. Over WiFi/CRTP, a **500 ms commander watchdog** (and immediate **WiFi station disconnect** check) disarms and cuts motors on link loss (`DisarmReason::LinkLost`). For explicit remote disarm, use the **Disarm** button in `tools/imu-dashboard` (`--link wifi`, which sends standard CRTP Generic Commander Stop) or serial `disarm`; the stock ESP-Drone phone app has no dedicated disarm button (thrust 0 stops motors and leaves the craft ready, and closing/disconnecting the app trips the 500 ms watchdog disarm). Hold the frame down on hardware.
 
 Press **Ctrl+C** to exit the monitor. Press **RST** on the board to reboot into the idle REPL (motors off).
 
@@ -344,8 +344,8 @@ More Wokwi-specific issues: [docs/hardware/wokwi-simulation.md](docs/hardware/wo
 | [`sensors/`](Firmware/esp-drone-rs/src/sensors/) | Active | IMU sample task, gyro bias, Mahony (`sensors::init`) |
 | [`estimation/`](Firmware/esp-drone-rs/src/estimation/) | Active | Mahony attitude (gyro + accel) |
 | [`flight/`](Firmware/esp-drone-rs/src/flight/) | Active | Attitude PID, X-quad mixer, 250 Hz stabilizer (`att on`) |
-| [`comm/serial`](Firmware/esp-drone-rs/src/comm/serial.rs) | Active | UART REPL — motor duty, `joy on` stick, IMU stream, attitude setpoints |
-| [`safety/`](Firmware/esp-drone-rs/src/safety/) | Active | [`MotorGate`](Firmware/esp-drone-rs/src/safety/motor_gate.rs) arming — disarmed by default; SuperMini USB unplug cuts motors |
+| [`comm/`](Firmware/esp-drone-rs/src/comm/) | Active | Serial UART REPL (`serial.rs`) + WiFi SoftAP/UDP/CRTP commander, param/log telemetry, and 500 ms watchdog (`crtp.rs`, `wifi.rs`, `radio.rs`) on Core 0 |
+| [`safety/`](Firmware/esp-drone-rs/src/safety/) | Active | [`MotorGate`](Firmware/esp-drone-rs/src/safety/motor_gate.rs) arming — disarmed by default; dual-core pinning (`cores.rs`); SuperMini USB failsafe (`usb_link.rs`, yields to live radio session) |
 
 Pin maps: [`esp32s3_supermini.rs`](Firmware/esp-drone-rs/src/board/esp32s3_supermini.rs) (default), [`elegoo_esp32_wroom32.rs`](Firmware/esp-drone-rs/src/board/elegoo_esp32_wroom32.rs) (alternate), [`esplane_v1.rs`](Firmware/esp-drone-rs/src/board/esplane_v1.rs) (planned production PCB). Module tree is documented in [`drivers/mod.rs`](Firmware/esp-drone-rs/src/drivers/mod.rs).
 

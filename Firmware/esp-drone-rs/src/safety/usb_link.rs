@@ -15,7 +15,7 @@ use std::thread::{self, JoinHandle};
 
 use esp_idf_hal::delay::FreeRtos;
 
-use crate::safety::{DisarmReason, MotorGate};
+use crate::safety::{log_here, pin_next_thread, DisarmReason, MotorGate, RADIO_CORE};
 
 /// Poll period. [`LATCH_MS`] and [`LOST_MS`] are counted in these steps.
 pub const POLL_MS: u32 = 20;
@@ -122,22 +122,49 @@ impl LinkMonitor {
     }
 }
 
+/// Shared flag indicating a live WiFi/CRTP commander session.
+///
+/// While active, unplugging the SuperMini USB cable does not cut motors
+/// (the radio watchdog owns link-loss failsafe instead).
+#[derive(Clone, Default)]
+pub struct RadioHold {
+    active: Arc<AtomicBool>,
+}
+
+impl RadioHold {
+    pub fn new() -> Self {
+        Self {
+            active: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    pub fn set_active(&self, active: bool) {
+        self.active.store(active, Ordering::Release);
+    }
+
+    pub fn is_active(&self) -> bool {
+        self.active.load(Ordering::Acquire)
+    }
+}
+
 /// Shared with the serial REPL so `arm` can refuse a dead USB link.
 #[derive(Clone)]
 pub struct UsbLink {
     blocks_arm: Arc<AtomicBool>,
+    radio_hold: RadioHold,
 }
 
 impl UsbLink {
-    fn new() -> Self {
+    fn new(radio_hold: RadioHold) -> Self {
         Self {
             blocks_arm: Arc::new(AtomicBool::new(false)),
+            radio_hold,
         }
     }
 
-    /// `Err` when the USB host has dropped after the failsafe latched.
+    /// `Err` when the USB host has dropped after the failsafe latched and radio is idle.
     pub fn blocks_arm(&self) -> Result<(), String> {
-        if self.blocks_arm.load(Ordering::Acquire) {
+        if self.blocks_arm.load(Ordering::Acquire) && !self.radio_hold.is_active() {
             Err("USB disconnected".to_string())
         } else {
             Ok(())
@@ -149,26 +176,39 @@ impl UsbLink {
     }
 }
 
-/// Start the USB host monitor. `stop_attitude` leaves angle mode and reports
-/// whether it was on, so the cut line can say so.
-pub fn spawn<F>(gate: Arc<MotorGate>, stop_attitude: F) -> anyhow::Result<(UsbLink, JoinHandle<()>)>
+/// Start the USB host monitor on Core 0. `stop_attitude` leaves angle mode and
+/// reports whether it was on, so the cut line can say so.
+pub fn spawn<F>(
+    gate: Arc<MotorGate>,
+    radio_hold: RadioHold,
+    stop_attitude: F,
+) -> anyhow::Result<(UsbLink, JoinHandle<()>)>
 where
     F: Fn() -> bool + Send + 'static,
 {
-    let link = UsbLink::new();
+    let link = UsbLink::new(radio_hold.clone());
     let published = link.clone();
+    pin_next_thread(RADIO_CORE);
     let task = thread::Builder::new()
         .name("usb_link".into())
         .stack_size(4096)
-        .spawn(move || run(published, gate, stop_attitude))
+        .spawn(move || {
+            log_here("USB link");
+            run(published, gate, radio_hold, stop_attitude);
+        })
         .map_err(|err| anyhow::anyhow!("failed to spawn USB link task: {err}"))?;
     Ok((link, task))
 }
 
-fn run<F: Fn() -> bool>(link: UsbLink, gate: Arc<MotorGate>, stop_attitude: F) {
+fn run<F: Fn() -> bool>(
+    link: UsbLink,
+    gate: Arc<MotorGate>,
+    radio_hold: RadioHold,
+    stop_attitude: F,
+) {
     let mut monitor = LinkMonitor::new();
     if cfg!(esp32s3) {
-        log::info!("USB failsafe — motors cut if the host drops after the link is seen");
+        log::info!("USB failsafe — motors cut if the host drops while radio is idle");
     } else {
         log::info!("USB failsafe idle — this image has no USB Serial/JTAG host detect");
     }
@@ -176,15 +216,24 @@ fn run<F: Fn() -> bool>(link: UsbLink, gate: Arc<MotorGate>, stop_attitude: F) {
     loop {
         let step = monitor.push(host_connected(), POLL_MS);
         link.set_blocks_arm(monitor.blocks_arm());
-        apply_step(step, &gate, &stop_attitude);
+        apply_step(step, &gate, &radio_hold, &stop_attitude);
         FreeRtos::delay_ms(POLL_MS);
     }
 }
 
-fn apply_step<F: Fn() -> bool>(step: Step, gate: &MotorGate, stop_attitude: &F) {
+fn apply_step<F: Fn() -> bool>(
+    step: Step,
+    gate: &MotorGate,
+    radio_hold: &RadioHold,
+    stop_attitude: &F,
+) {
     match step {
         Step::None => {}
         Step::Cut => {
+            if radio_hold.is_active() {
+                log::info!("USB disconnected — radio commander session active, motors kept");
+                return;
+            }
             let was_on = stop_attitude();
             let armed = gate.is_armed();
             if armed {
@@ -199,7 +248,11 @@ fn apply_step<F: Fn() -> bool>(step: Step, gate: &MotorGate, stop_attitude: &F) 
             }
         }
         Step::Restored => {
-            println!("USB reconnected — still disarmed");
+            if radio_hold.is_active() {
+                log::info!("USB reconnected — radio session still active");
+            } else {
+                println!("USB reconnected — still disarmed");
+            }
         }
     }
 }

@@ -18,6 +18,7 @@ import {
   type BatteryReading,
   type BatteryState,
 } from "./parseBattery.ts";
+import { WifiCrtpLink } from "./wifiLink.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.resolve(__dirname, "../public");
@@ -44,10 +45,13 @@ const STICK_KEYS = new Set([
 
 type LogEntry = { text: string };
 
+type LinkMode = "serial" | "wifi";
+
 type OutMessage =
   | {
       type: "status";
       status: string;
+      link: LinkMode;
       port: string;
       hz: number;
       error?: string;
@@ -77,8 +81,12 @@ function defaultSerialPort(): string {
 
 function parseArgs(argv: string[]) {
   const opts = {
+    link: "serial" as LinkMode,
     port: defaultSerialPort(),
     baud: 115200,
+    droneIp: "192.168.43.42",
+    dronePort: 2390,
+    localPort: 2399,
     hz: 25,
     host: "127.0.0.1",
     httpPort: 8765,
@@ -89,12 +97,33 @@ function parseArgs(argv: string[]) {
     const arg = argv[i];
     const next = argv[i + 1];
     switch (arg) {
+      case "--link":
+        if (next === "wifi" || next === "serial") {
+          opts.link = next;
+        } else {
+          console.error(`Invalid --link '${next ?? ""}' (use serial or wifi)`);
+          process.exit(1);
+        }
+        i++;
+        break;
       case "--port":
         opts.port = next ?? opts.port;
         i++;
         break;
       case "--baud":
         opts.baud = Number(next ?? opts.baud);
+        i++;
+        break;
+      case "--drone-ip":
+        opts.droneIp = next ?? opts.droneIp;
+        i++;
+        break;
+      case "--drone-port":
+        opts.dronePort = Number(next ?? opts.dronePort);
+        i++;
+        break;
+      case "--local-port":
+        opts.localPort = Number(next ?? opts.localPort);
         i++;
         break;
       case "--hz":
@@ -115,12 +144,16 @@ function parseArgs(argv: string[]) {
       case "--help":
       case "-h":
         console.log(`Usage: npm start -- [options]
+  --link MODE        transport: serial (default) or wifi
   --port PATH        serial device (default: /dev/ttyACM0, else /dev/ttyUSB0)
   --baud N           baud rate (default 115200)
-  --hz N             imu stream rate 1-100 (default 25)
-  --host ADDR        bind address (default 127.0.0.1)
+  --drone-ip ADDR    WiFi drone IP (default 192.168.43.42)
+  --drone-port N     WiFi drone UDP port (default 2390)
+  --local-port N     WiFi local UDP bind port (default 2399)
+  --hz N             telemetry rate 1-100 (default 25)
+  --host ADDR        HTTP bind address (default 127.0.0.1; use 0.0.0.0 for LAN)
   --http-port N      dashboard port (default 8765)
-  --no-reset         do not toggle RTS/DTR`);
+  --no-reset         do not toggle RTS/DTR (serial only)`);
         process.exit(0);
     }
   }
@@ -128,9 +161,12 @@ function parseArgs(argv: string[]) {
 }
 
 const opts = parseArgs(process.argv.slice(2));
+const linkLabel =
+  opts.link === "wifi" ? `wifi ${opts.droneIp}:${opts.dronePort}` : opts.port;
 const clients = new Set<WebSocket>();
 const logHistory: LogEntry[] = [];
 let serial: SerialPort | null = null;
+let wifiLink: WifiCrtpLink | null = null;
 let status = "starting";
 let lastError = "";
 let bench: BenchSnapshot = initialBench();
@@ -163,7 +199,8 @@ function setStatus(next: string, error = "") {
   broadcast({
     type: "status",
     status,
-    port: opts.port,
+    link: opts.link,
+    port: linkLabel,
     hz: opts.hz,
     error: error || undefined,
   });
@@ -455,7 +492,8 @@ wss.on("connection", (ws) => {
     JSON.stringify({
       type: "status",
       status,
-      port: opts.port,
+      link: opts.link,
+      port: linkLabel,
       hz: opts.hz,
       error: lastError || undefined,
     } satisfies OutMessage),
@@ -492,11 +530,19 @@ wss.on("connection", (ws) => {
       }
       try {
         if (msg.type === "stick") {
+          if (opts.link === "wifi") {
+            throw new Error("joystick mode is serial-only");
+          }
           await sendStick(msg.key ?? "");
           return;
         }
         if (msg.type === "command" && msg.cmd) {
-          await sendLine(msg.cmd);
+          if (opts.link === "wifi") {
+            if (!wifiLink) throw new Error("WiFi link not started");
+            await wifiLink.handleCommand(msg.cmd);
+          } else {
+            await sendLine(msg.cmd);
+          }
         }
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
@@ -516,6 +562,10 @@ wss.on("connection", (ws) => {
 async function shutdown() {
   clearPulseTimer();
   try {
+    if (wifiLink) {
+      await wifiLink.close();
+      wifiLink = null;
+    }
     if (serial?.isOpen) {
       if (bench.joystick) {
         await writePort(Buffer.from("q", "ascii"));
@@ -537,9 +587,35 @@ process.on("SIGTERM", () => void shutdown());
 
 httpServer.listen(opts.httpPort, opts.host, () => {
   console.log(`IMU dashboard → http://${opts.host}:${opts.httpPort}`);
-  console.log(`Serial ${opts.port} @ ${opts.baud}, stream ${opts.hz} Hz`);
-  openSerial().catch((err: Error) => {
-    setStatus("error", err.message);
-    console.error(err);
-  });
+  if (opts.link === "wifi") {
+    console.log(
+      `WiFi CRTP ${opts.droneIp}:${opts.dronePort} (local :${opts.localPort}), stream ${opts.hz} Hz`,
+    );
+    wifiLink = new WifiCrtpLink(
+      {
+        droneIp: opts.droneIp,
+        dronePort: opts.dronePort,
+        localPort: opts.localPort,
+        hz: opts.hz,
+      },
+      {
+        onStatus: (next, err) => setStatus(next, err ?? ""),
+        onSample: (sample) => broadcast({ type: "sample", sample }),
+        onBattery: (reading) => publishBattery(reading),
+        onBench: (next) => publishBench(next),
+        onLog: (line) => pushLog(line),
+        onEvent: (message) => broadcast({ type: "event", message }),
+      },
+    );
+    wifiLink.start().catch((err: Error) => {
+      setStatus("error", err.message);
+      console.error(err);
+    });
+  } else {
+    console.log(`Serial ${opts.port} @ ${opts.baud}, stream ${opts.hz} Hz`);
+    openSerial().catch((err: Error) => {
+      setStatus("error", err.message);
+      console.error(err);
+    });
+  }
 });

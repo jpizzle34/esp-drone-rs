@@ -17,6 +17,7 @@ use esp_idf_hal::i2c::I2c;
 use crate::board::{ActiveBoard, BoardProfile};
 use crate::drivers::imu::{ImuSample, ImuWiring, Mpu6050};
 use crate::estimation::{AttitudeDeg, Mahony};
+use crate::safety::{log_here, pin_next_thread, FLIGHT_CORE};
 
 /// Default IMU log rate when `imu on` is used without an explicit hz (`10 Hz`).
 pub const DEFAULT_STREAM_HZ: u32 = 10;
@@ -195,10 +196,12 @@ fn spawn_sample_task(
     bias: [f32; 3],
     service: ImuService,
 ) -> anyhow::Result<JoinHandle<()>> {
+    pin_next_thread(FLIGHT_CORE);
     thread::Builder::new()
         .name("imu_sample".into())
         .stack_size(16384)
         .spawn(move || {
+            log_here("IMU sample");
             let mut mpu = mpu;
             let mut fusion = fusion;
             let mut bias = bias;

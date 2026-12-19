@@ -46,6 +46,7 @@ type InMessage =
   | {
       type: "status";
       status: string;
+      link?: "serial" | "wifi";
       port: string;
       hz: number;
       error?: string;
@@ -144,7 +145,17 @@ const pcts = [0, 1, 2, 3].map(
 const drone = mountDrone(document.querySelector("#droneView") as HTMLCanvasElement);
 
 const lineButtons = [btnOn, btnOff, btnCal, btnImu, btnHelp, btnArm, btnDisarm, btnStop];
+const serialOnlyLineButtons = [btnCal, btnImu, btnHelp];
 const motorButtons = [btnM1, btnM2, btnM3, btnM4, btnAll, btnPulse];
+let linkMode: "serial" | "wifi" = "serial";
+let lastBench: BenchMsg = {
+  type: "bench",
+  armed: false,
+  joystick: false,
+  attitude: false,
+  pulsing: false,
+  duties: [0, 0, 0, 0],
+};
 
 function series(label: string, color: string) {
   return {
@@ -284,6 +295,10 @@ function onBattery(msg: BatteryMsg) {
 }
 
 function setStatus(msg: Extract<InMessage, { type: "status" }>) {
+  if (msg.link && msg.link !== linkMode) {
+    linkMode = msg.link;
+    applyBench(lastBench);
+  }
   statusText.textContent = msg.status;
   statusMeta.textContent = `${msg.port} · ${msg.hz} Hz${msg.error ? ` · ${msg.error}` : ""}`;
   statusDot.className = "dot";
@@ -421,6 +436,8 @@ function onLog(msg: { lines: LogLine[]; reset?: boolean }) {
 }
 
 function applyBench(msg: BenchMsg) {
+  lastBench = msg;
+  const isWifi = linkMode === "wifi";
   const duties = msg.duties.length === 4 ? msg.duties : [0, 0, 0, 0];
   const shown = msg.armed ? duties : [0, 0, 0, 0];
   motorQuad.classList.toggle("disarmed", !msg.armed);
@@ -453,16 +470,22 @@ function applyBench(msg: BenchMsg) {
   }
 
   const blockLines = msg.joystick;
-  const blockMotors = !msg.armed || msg.joystick || msg.attitude;
+  const blockMotors = isWifi || !msg.armed || msg.joystick || msg.attitude;
   for (const button of lineButtons) button.disabled = blockLines;
+  if (isWifi) {
+    for (const button of serialOnlyLineButtons) button.disabled = true;
+  }
+  // Emergency Disarm / Stop stay clickable whenever not trapped in serial joystick mode.
+  btnDisarm.disabled = blockLines;
+  btnStop.disabled = blockLines;
   hzInput.disabled = blockLines;
   for (const button of motorButtons) button.disabled = blockMotors;
   dutyInput.disabled = blockMotors;
   pulseMs.disabled = blockMotors;
-  btnJoyOn.disabled = !msg.armed || msg.joystick || msg.attitude;
-  btnJoyOff.disabled = !msg.armed || msg.joystick;
+  btnJoyOn.disabled = isWifi || !msg.armed || msg.joystick || msg.attitude;
+  btnJoyOff.disabled = isWifi || !msg.armed || msg.joystick;
   const attLive = msg.attitude && !msg.joystick;
-  btnAttOn.disabled = !msg.armed || msg.joystick || msg.attitude;
+  btnAttOn.disabled = isWifi ? msg.attitude : !msg.armed || msg.joystick || msg.attitude;
   btnAttOff.disabled = !attLive;
   btnAttLevel.disabled = !attLive;
   btnAttThrust.disabled = !attLive;
@@ -480,7 +503,10 @@ function applyBench(msg: BenchMsg) {
     }
   }
   stickPad.hidden = !msg.joystick;
-  if (msg.joystick) {
+  if (isWifi) {
+    stickHint.textContent =
+      "WiFi mode: direct motor/stick controls are serial-only. Click arm (or att on) to unlock commander, Attitude thrust > 0 to spin, Disarm to cut immediately.";
+  } else if (msg.joystick) {
     stickHint.textContent = "Stick active. Q quits and disarms. Line commands are off.";
   } else if (msg.attitude) {
     stickHint.textContent = "Attitude mode owns the motors. att off stops them and stays armed.";

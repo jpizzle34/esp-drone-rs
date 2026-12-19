@@ -1,10 +1,12 @@
 # IMU live dashboard
 
-Graphs attitude, accel, and gyro from the ESP32 serial IMU stream in a browser.
+Graphs attitude, accel, and gyro from the ESP32 IMU stream in a browser — over **USB serial** (default) or **WiFi/CRTP UDP** (`--link wifi`).
 
-Free the serial port first. Stop `cargo`, `espflash`, or any other monitor that holds the board (`/dev/ttyACM0` on SuperMini, `/dev/ttyUSB0` on Elegoo).
+For serial mode, free the serial port first (stop `cargo`, `espflash`, or any other monitor holding `/dev/ttyACM0` or `/dev/ttyUSB0`). For WiFi mode, connect your laptop to the drone SoftAP (`ESP-DRONE_<MAC>`, password `12345678`).
 
 ## Run
+
+Serial (default):
 
 ```bash
 cd tools/imu-dashboard
@@ -12,11 +14,16 @@ npm install
 npm start
 ```
 
-Open [http://127.0.0.1:8765](http://127.0.0.1:8765).
+WiFi/CRTP (`192.168.43.42:2390`, local UDP `2399`):
 
-`npm start` builds `public/app.js`, opens the serial port, sends `imu on` and `bat on`, and serves the page.
+```bash
+npm start -- --link wifi --host 0.0.0.0
+```
 
-The readout and the 3D view show pack voltage from the board's opt-in 1 Hz `bat …V …` stream (`bat on`; firmware defaults that stream off). The same page sends the bench REPL (`arm`, motor duty and pulse, `joy on`, attitude setpoints, PID gains) and shows a serial log. Motor bars are commanded duty from the board's `OK` lines, in the POC frame: M4 front-left, M1 front-right, M3 back-left, M2 back-right. Joystick keys are raw bytes with no newline, and only after the stick banner.
+Open [http://127.0.0.1:8765](http://127.0.0.1:8765) (or your LAN IP if using `--host 0.0.0.0`).
+
+- **Serial mode:** builds `public/app.js`, opens the serial port, sends `imu on`, `bat on`, and `pid`, and exposes full bench REPL controls (`arm`, `disarm`, per-motor duty/pulse, `joy on`, attitude setpoints, PID gains).
+- **WiFi mode (`--link wifi`):** connects over CRTP UDP, fetches Param TOC V2 (reads/writes `pid_attitude.*` and `pid_rate.*`), subscribes to Log TOC V2 blocks at `--hz` (default 25 Hz / 40 ms) for attitude, accel, gyro, temp, battery, motors, and arming state. Click **arm** (or **att on**) to unlock the 20 Hz RPYT commander stream, set **Attitude** thrust/roll/pitch, and click the red **disarm** (or **stop**) button at any time to send CRTP Generic Commander Stop (`port 7, ch 0, [0]`) and immediately disarm/cut motors.
 
 ## Options
 
@@ -24,16 +31,21 @@ Pass flags after `--`:
 
 ```bash
 npm start -- --port /dev/ttyACM0 --hz 50 --no-reset
+npm start -- --link wifi --drone-ip 192.168.43.42 --hz 25 --host 0.0.0.0
 ```
 
 | Flag | Default | Meaning |
 |------|---------|---------|
-| `--port PATH` | first of `/dev/ttyACM0`, `/dev/ttyUSB0` that exists | Serial device |
-| `--baud N` | `115200` | Baud rate |
-| `--hz N` | `25` | IMU stream rate (1-100) |
-| `--host ADDR` | `127.0.0.1` | Bind address |
+| `--link MODE` | `serial` | Transport: `serial` or `wifi` |
+| `--port PATH` | first of `/dev/ttyACM0`, `/dev/ttyUSB0` that exists | Serial device (serial mode) |
+| `--baud N` | `115200` | Baud rate (serial mode) |
+| `--drone-ip ADDR` | `192.168.43.42` | Drone AP IP (WiFi mode) |
+| `--drone-port N` | `2390` | Drone CRTP UDP port (WiFi mode) |
+| `--local-port N` | `2399` | Local UDP bind port (WiFi mode) |
+| `--hz N` | `25` | Telemetry stream rate (1-100) |
+| `--host ADDR` | `127.0.0.1` | HTTP bind address (`0.0.0.0` for LAN access) |
 | `--http-port N` | `8765` | Dashboard HTTP port |
-| `--no-reset` | off | Skip RTS/DTR toggle (use if the board is already running) |
+| `--no-reset` | off | Skip RTS/DTR toggle (serial mode) |
 
 ## Checks
 

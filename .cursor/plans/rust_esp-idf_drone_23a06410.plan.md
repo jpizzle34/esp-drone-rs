@@ -15,7 +15,7 @@ todos:
       content: "Phase 2: 4-motor bench, arming gate, disarmed by default. SI2300 low-side + 1N5819 per channel is the documented motor stage, not new work."
       status: completed
     - id: p3-attitude-fw
-      content: "Phase 3 firmware: Mahony, angle/rate PID, X mixer, 250 Hz stabilizer (not 1 kHz, not core-pinned), serial att. Flight exit is a separate task."
+      content: "Phase 3 firmware: Mahony, angle/rate PID, X mixer, 250 Hz stabilizer (not 1 kHz; now pinned to core 1 with IMU), serial att. Flight exit is a separate task."
       status: completed
     - id: p5-battery-fw
       content: "1S voltage sense and low-pack cut in firmware (D34 / GPIO34, ADC1, divider ×2, bat). Guard stays idle until a stable pack is seen."
@@ -54,11 +54,11 @@ todos:
       content: "Completed: SuperMini USB unplug cuts motors after the host has been seen (~500 ms latch, ~250 ms drop). Replug stays disarmed. Wokwi without SOF stays idle. Elegoo UART cannot see host SOF. Bench unplug retest still needed."
       status: completed
     - id: p3-tether-hover
-      content: "Not started: tethered hover, then rate-then-angle tune. Phase 3 exit. Needs the airframe. Not being worked while the drone is not in hand."
+      content: "Not started: tethered hover, then rate-then-angle tune. Phase 3 exit. Airframe AUW is 90 g."
       status: pending
     - id: p4-wifi-crtp
-      content: "Not started: Phase 4 — WiFi AP + UDP/CRTP, mobile app control"
-      status: pending
+      content: "Completed (firmware + dashboard): Phase 4 — WiFi SoftAP (ESP-DRONE_<MAC>, 192.168.43.42, UDP 2390/2399), CRTP link/platform/mem/param/log/RPYT/stop, 500 ms + station-disconnect watchdog, core 0/1 split, dashboard --link wifi with explicit Disarm. Hardware/phone flight check still needed."
+      status: completed
     - id: p5-autoland
       content: "Not started: auto-land thresholds beyond the existing low-pack cut"
       status: pending
@@ -98,7 +98,7 @@ isProject: false
 
 Build **incrementally with quick wins first**. Each phase has a narrow scope, a concrete hardware setup, and pass/fail exit criteria before moving on. The existing C firmware in `[Firmware/esp-drone/](Firmware/esp-drone/)` stays as **reference only** — we port behavior, not files.
 
-**End target:** Rust on ESP-IDF (`esp-idf-rs`), FreeRTOS underneath. **Default board:** ESP32-S3 SuperMini (`xtensa-esp32s3-espidf`). Elegoo ESP32-WROOM-32 stays as an alternate image. The stabilizer that is in the tree runs at **250 Hz** and is **not** pinned to a core. A 1 kHz loop and a core 1 pin wait on a faster sensor.
+**End target:** Rust on ESP-IDF (`esp-idf-rs`), FreeRTOS underneath. **Default board:** ESP32-S3 SuperMini (`xtensa-esp32s3-espidf`). Elegoo ESP32-WROOM-32 stays as an alternate image. The stabilizer runs at **250 Hz** pinned to **Core 1** alongside the IMU sample task; WiFi/CRTP, serial REPL, USB failsafe, and battery monitor run on **Core 0**. A 1 kHz loop waits on a faster sensor.
 
 **Near-term focus:** Phases 0–2 are done. Phase 3 firmware is in; the flight exit is not. SuperMini boot on the physical board is confirmed (2026-12-19). The next hardware that does not need a flight is the pack divider (`bat` check — **IO10** on SuperMini, **D34** on Elegoo) and the props-off mixer sign check.
 
@@ -108,6 +108,10 @@ This file is the only task and decision log. Cursor rule `.cursor/rules/update-p
 
 Newest first. One or two lines. Date is when the decision was recorded.
 
+- 2026-12-19: Radio watchdog disarms (`DisarmReason::LinkLost`) after 500 ms without commander packets or immediately on WiFi station disconnect / UDP peer loss; USB failsafe yields while a radio session is live (`RadioHold`). Explicit remote disarm uses CRTP Generic Commander Stop (`port 7 ch 0 [0]`) from dashboard `--link wifi` (stock phone app has no disarm button: thrust 0 stops motors, watchdog disarms on link loss).
+- 2026-12-19: Dual-core split: IMU sample task and 250 Hz stabilizer pinned to Core 1 (`FLIGHT_CORE`); WiFi/CRTP, serial REPL, USB failsafe, and battery monitor pinned to Core 0 (`RADIO_CORE`).
+- 2026-12-19: WiFi/CRTP (Phase 4) pulled forward with IMU dashboard `--link wifi` telemetry/PID/commander/Disarm in the same slice.
+- 2026-12-19: Full drone all-up weight is 90 g. Airframe is 8520 coreless, 75 mm props, 1S. Boot PID defaults stay the Crazyflie ESP32 numbers until a tethered tune lands.
 - 2026-12-19: Tethered-hover failsafe: SuperMini USB Serial/JTAG host drop disarms and cuts motors. Guard latches only after ~500 ms of SOF, then cuts after ~250 ms gone. Wokwi without SOF stays idle. Elegoo CP2102 cannot see USB host frames.
 - 2026-12-19: Props measured 75 mm. Firmware mixer, PID, and `att thrust` stay duty-percent; there is no prop-diameter constant. The 90 mm opposite-shaft frame cannot take 75 mm props (adjacent shafts ~64 mm). Do not print that frame until it is resized.
 - 2026-12-19: Short IMU I2C faults only clear the bus FIFOs. Full MPU re-init waits until ~200 bad reads, because that re-init sleeps ~300 ms and the stabilizer disarms attitude mode after 100 ms without a sample.
@@ -169,10 +173,10 @@ flowchart LR
 
 ## Architecture (unchanged principle)
 
-- **Stack:** `[esp-idf-sys](https://github.com/esp-rs/esp-idf-sys)` + `[esp-idf-hal](https://github.com/esp-rs/esp-idf-hal)` + `[esp-idf-svc](https://github.com/esp-rs/esp-idf-svc)` (WiFi deferred until Phase 4)
+- **Stack:** `[esp-idf-sys](https://github.com/esp-rs/esp-idf-sys)` + `[esp-idf-hal](https://github.com/esp-rs/esp-idf-hal)` + `[esp-idf-svc](https://github.com/esp-rs/esp-idf-svc)` (WiFi SoftAP + UDP CRTP active on Core 0)
 - **Target (default):** `xtensa-esp32s3-espidf`, `MCU=esp32s3`, ESP-IDF **v5.5.3**. Elegoo alternate: `xtensa-esp32-espidf` / `MCU=esp32`.
 - **Not** `esp-hal` (no_std) — you asked to keep ESP-IDF
-- **Flight loop (in tree):** 250 Hz, same rate as the IMU sample task. Not pinned to a core. 1 kHz waits on a faster sensor. WiFi, when it exists, stays off that loop.
+- **Flight loop (in tree):** 250 Hz, same rate as the IMU sample task, both pinned to **Core 1** (`FLIGHT_CORE`). 1 kHz waits on a faster sensor. WiFi/CRTP, serial, USB failsafe, and battery run on **Core 0** (`RADIO_CORE`).
 
 ---
 
@@ -190,8 +194,8 @@ Firmware/
       sensors/        # IMU 250 Hz + gyro bias [active]
       estimation/     # Mahony fusion [active]
       flight/         # angle/rate PID, X mixer, 250 Hz stabilizer [active]
-      comm/           # serial REPL, att, bat [active]; CRTP/WiFi [stub]
-      safety/         # arming gate [active]
+      comm/           # serial REPL, att, bat; WiFi SoftAP + CRTP/UDP [active, core 0]
+      safety/         # arming gate, core pinning, USB failsafe + RadioHold [active]
 ```
 
 Split into separate workspace crates later only if compile times or coupling warrant it.
@@ -291,7 +295,7 @@ espflash flash --monitor target/xtensa-esp32-espidf/debug/drone
 
 ## Phase 3 — Flyable MVP (closed loop)
 
-**Status:** in progress. The firmware task is completed. The exit checks are **not started**. The drone is not in hand, so those checks are not being worked.
+**Status:** in progress. The firmware task is completed. The exit checks are **not started**. Airframe all-up weight is 90 g.
 
 **Goal:** Tethered hover with **serial setpoints** — first real flight on Rust, still no WiFi.
 
@@ -304,7 +308,7 @@ espflash flash --monitor target/xtensa-esp32-espidf/debug/drone
 | Mahony fusion        | `[estimation/fusion.rs](Firmware/esp-drone-rs/src/estimation/fusion.rs)` — roll/pitch on MPU axes; gyro Z negated so positive yaw is nose right |
 | Angle/rate PID       | `[flight/pid.rs](Firmware/esp-drone-rs/src/flight/pid.rs)`, `[flight/attitude.rs](Firmware/esp-drone-rs/src/flight/attitude.rs)` |
 | X-quad mixer         | `[flight/mixer.rs](Firmware/esp-drone-rs/src/flight/mixer.rs)` |
-| 250 Hz stabilizer    | `[flight/stabilizer.rs](Firmware/esp-drone-rs/src/flight/stabilizer.rs)` — not 1 kHz, not pinned to a core |
+| 250 Hz stabilizer    | `[flight/stabilizer.rs](Firmware/esp-drone-rs/src/flight/stabilizer.rs)` — 250 Hz (not 1 kHz), pinned to Core 1 with the IMU task |
 | Serial `att`         | `[comm/serial](Firmware/esp-drone-rs/src/comm/serial.rs)` |
 
 C reference, for the port: `[sensfusion6.c](Firmware/esp-drone/components/core/crazyflie/modules/src/sensfusion6.c)`, `[controller_pid.c](Firmware/esp-drone/components/core/crazyflie/modules/src/controller_pid.c)`, `[pid.c](Firmware/esp-drone/components/core/crazyflie/modules/src/pid.c)`, `[power_distribution_stock.c](Firmware/esp-drone/components/core/crazyflie/modules/src/power_distribution_stock.c)`, `[stabilizer.c](Firmware/esp-drone/components/core/crazyflie/modules/src/stabilizer.c)`.
@@ -327,7 +331,7 @@ C reference, for the port: `[sensfusion6.c](Firmware/esp-drone/components/core/c
 
 ### Tethered hover and tune
 
-**Status:** not started. Needs the airframe. Not being worked while the drone is not in hand.
+**Status:** not started. Airframe all-up weight is 90 g. Hover and tune have not started.
 
 Hold roughly level in angle mode, manual thrust for altitude, disarm still instant, then rate-then-angle tune. USB unplug must cut the motors.
 
@@ -343,18 +347,19 @@ Hold roughly level in angle mode, manual thrust for altitude, disarm still insta
 
 ## Phase 4 — WiFi + CRTP (product control path)
 
-**Status:** not started. Do not pull this forward.
+**Status:** completed (2026-12-19) in firmware and dashboard (`--link wifi`). Hardware/phone flight verification remains open.
 
 **Goal:** Existing ESP-Drone mobile app works again.
 
 **Scope:**
 
-- WiFi AP: `ESP-DRONE` / `12345678`, UDP port **2390** (from `[wifi_esp32.c](Firmware/esp-drone/components/drivers/general/wifi/wifi_esp32.c)`)
-- CRTP framing + RPYT commander (`[crtp.c](Firmware/esp-drone/components/core/crazyflie/modules/src/crtp.c)`, `[crtp_commander_rpyt.c](Firmware/esp-drone/components/core/crazyflie/modules/src/crtp_commander_rpyt.c)`)
-- WiFi on core 0, setpoints into the stabilizer. Pinning that stabilizer to core 1 is still open; the loop in the tree is not pinned.
-- Link-loss timeout disarms
+- WiFi AP: `ESP-DRONE` / `12345678`, UDP port **2390** (from `[wifi_esp32.c](Firmware/esp-drone/components/drivers/general/wifi/wifi_esp32.c)`) — landed as `ESP-DRONE_<MAC>` / `12345678`, IP `192.168.43.42`, UDP 2390 in / 2399 out
+- CRTP framing + RPYT commander (`[crtp.c](Firmware/esp-drone/components/core/crazyflie/modules/src/crtp.c)`, `[crtp_commander_rpyt.c](Firmware/esp-drone/components/core/crazyflie/modules/src/crtp_commander_rpyt.c)`) — plus Port 15 link, Port 13 protocol v4, Port 4 empty mem TOC, Port 2 param TOC V2 (PID + flightmode), Port 5 log TOC V2 + dynamic blocks, Port 7 Generic Commander Stop explicit disarm
+- WiFi on core 0, setpoints into the stabilizer. Stabilizer and IMU are now pinned to Core 1 (`FLIGHT_CORE`); WiFi/CRTP, serial, USB failsafe, and battery are pinned to Core 0 (`RADIO_CORE`).
+- Link-loss timeout disarms — 500 ms commander watchdog + immediate WiFi station disconnect / UDP peer loss disarm (`DisarmReason::LinkLost`), `RadioHold` coordinates with USB failsafe
+- Dashboard `--link wifi` (`tools/imu-dashboard`) shares the same UI for live telemetry, PID tuning over CRTP param, commander control, and a prominent explicit Disarm button
 
-**Exit criteria:** Phone app controls flight; link loss disarms within timeout.
+**Exit criteria:** Phone app controls flight; link loss disarms within timeout. (Firmware + dashboard code and unit/build checks are complete; live phone/hardware flight test still needed.)
 
 **Effort:** ~1–2 weeks
 
@@ -362,7 +367,7 @@ Hold roughly level in angle mode, manual thrust for altitude, disarm still insta
 
 ## Phase 5+ — Priority backlog
 
-Phase 4 is still later. Battery **firmware** moved ahead of it because the cut is in the tree. The rest of this table is **not started**.
+Phase 4 firmware and dashboard `--link wifi` landed on 2026-12-19. Hardware/phone flight verification is still open. The rest of this table is **not started**.
 
 | Priority | Feature | Status | C reference / where | Value |
 | -------- | ------- | ------ | ------------------- | ----- |

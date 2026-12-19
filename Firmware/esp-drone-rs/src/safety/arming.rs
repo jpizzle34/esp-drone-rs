@@ -14,6 +14,8 @@ pub enum DisarmReason {
     Battery,
     /// USB host disappeared after the SuperMini Serial/JTAG link had been seen.
     UsbLost,
+    /// Radio commander packets stopped while the craft was radio-armed.
+    LinkLost,
 }
 
 pub struct Arming {

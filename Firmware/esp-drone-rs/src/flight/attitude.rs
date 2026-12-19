@@ -94,6 +94,14 @@ impl PidAxis {
     }
 }
 
+/// One term of a PID loop.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PidTerm {
+    Kp,
+    Ki,
+    Kd,
+}
+
 /// Angle and rate gains for roll, pitch, and yaw.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CascadeGains {
@@ -162,6 +170,25 @@ impl CascadeGains {
             PidAxis::PitchRate => self.pitch_rate = gains,
             PidAxis::YawRate => self.yaw_rate = gains,
         }
+    }
+
+    pub fn get_term(self, axis: PidAxis, term: PidTerm) -> f32 {
+        let g = self.get(axis);
+        match term {
+            PidTerm::Kp => g.kp,
+            PidTerm::Ki => g.ki,
+            PidTerm::Kd => g.kd,
+        }
+    }
+
+    pub fn set_term(&mut self, axis: PidAxis, term: PidTerm, value: f32) {
+        let mut g = self.get(axis);
+        match term {
+            PidTerm::Kp => g.kp = value,
+            PidTerm::Ki => g.ki = value,
+            PidTerm::Kd => g.kd = value,
+        }
+        self.set(axis, g);
     }
 }
 

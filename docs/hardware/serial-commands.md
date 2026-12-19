@@ -95,7 +95,21 @@ Tethered hover is serial over the SuperMini USB-C port. The firmware watches USB
 
 The cut follows the USB cable. The host keeps sending frames while the cable is plugged in, including when the serial monitor is closed. Unplug the cable to trip the cut.
 
+Once a **WiFi/CRTP radio commander session is live**, unplugging USB does **not** cut the motors — the radio watchdog owns link-loss failsafe instead. While the USB cable is out and radio is idle, serial `arm` is still refused (`ERR USB disconnected`).
+
 Wokwi may never emit those USB frames. The guard then stays idle, so simulator `arm` still works. The Elegoo image uses a CP2102 UART, which has no USB host-frame detect, so that board has no USB-unplug cut.
+
+## WiFi / CRTP remote and radio watchdog
+
+The firmware starts a WiFi SoftAP on Core 0 (`ESP-DRONE_<MAC>`, password `12345678`, AP IP `192.168.43.42`, UDP port `2390` in / replies to peer port `2399`). If WiFi fails to initialize (for example in a simulator), the firmware logs a warning and keeps the serial REPL running.
+
+- **Thrust lock & arming:** Radio thrust starts locked until a zero-thrust RPYT packet (`port 3, ch 0`) arrives. The first non-zero thrust after unlock checks the battery guard, arms the motors (M1→M4 chirp), and enables attitude mode. Roll and pitch are clamped to **±30°**; yaw rate integrates into the held yaw setpoint. Thrust `0` stops the motors and leaves the craft armed and ready.
+- **Radio link-loss watchdog (failsafe):** While radio-armed, if no commander packet arrives for **500 ms**, or if the WiFi station disconnects from the AP (`ApStaDisconnected`, 0 clients left), or if the UDP peer is gone, the firmware immediately disarms (`DisarmReason::LinkLost`), disables attitude mode, cuts all motors, re-locks thrust, and logs `OK disarmed — radio link lost (500 ms watchdog)` (or `WiFi client disconnected`).
+- **Explicit disarm:**
+  - **Dashboard (`--link wifi`):** Click the **Disarm** (or **Stop**) button — stops RPYT streaming and sends the standard CRTP Generic Commander Stop packet (`port 7, ch 0, [0x00]`), which immediately disarms, cuts motors, and re-locks thrust. `metaNotifySetpointsStop(0)` (`port 7, ch 1, [0x00, 0, 0, 0, 0]`) also disarms immediately.
+  - **Serial REPL:** `disarm` or `stop` always works and re-locks radio thrust so the next non-zero radio packet cannot bypass the disarm.
+  - **Stock ESP-Drone phone app:** The stock app UI has no dedicated disarm button — lowering throttle to 0 stops the motors and leaves the craft ready; disconnecting from WiFi or closing the app trips the **500 ms watchdog** disarm automatically.
+- **Telemetry & PID params:** Exposes CRTP protocol v4 (Port 13), link echo/source (Port 15), empty mem TOC (Port 4), Param TOC V2 (Port 2: `pid_attitude.*`, `pid_rate.*`, `flightmode.stabModeRoll/Pitch/Yaw`), and Log TOC V2 (Port 5: `stabilizer.roll/pitch/yaw/thrust`, `acc.x/y/z`, `gyro.x/y/z`, `imu.temp`, `pm.vbat`, `pm.state`, `motor.m1..m4`, `sys.armed`).
 
 ## Attitude mode (`att on`)
 
@@ -184,8 +198,12 @@ thr 30% pitch +10 roll -5 | M1=35 M2=35 M3=25 M4=15
 | File | Role |
 |------|------|
 | [`safety/motor_gate.rs`](../../Firmware/esp-drone-rs/src/safety/motor_gate.rs) | Arming gate — all PWM paths |
-| [`safety/arming.rs`](../../Firmware/esp-drone-rs/src/safety/arming.rs) | Armed / disarmed state |
-| [`safety/usb_link.rs`](../../Firmware/esp-drone-rs/src/safety/usb_link.rs) | SuperMini USB host drop — disarm and cut motors |
-| [`comm/serial.rs`](../../Firmware/esp-drone-rs/src/comm/serial.rs) | Input loop, command vs joystick modes |
+| [`safety/arming.rs`](../../Firmware/esp-drone-rs/src/safety/arming.rs) | Armed / disarmed state and `DisarmReason` |
+| [`safety/cores.rs`](../../Firmware/esp-drone-rs/src/safety/cores.rs) | Dual-core affinity (`RADIO_CORE` Core 0, `FLIGHT_CORE` Core 1) |
+| [`safety/usb_link.rs`](../../Firmware/esp-drone-rs/src/safety/usb_link.rs) | SuperMini USB host drop (`RadioHold` yields to active radio) |
+| [`comm/serial.rs`](../../Firmware/esp-drone-rs/src/comm/serial.rs) | Input loop, command vs joystick modes (Core 0) |
 | [`comm/serial/commands.rs`](../../Firmware/esp-drone-rs/src/comm/serial/commands.rs) | Text command parser |
 | [`comm/serial/joystick.rs`](../../Firmware/esp-drone-rs/src/comm/serial/joystick.rs) | E/C + WASD stick and X-quad mixer |
+| [`comm/crtp.rs`](../../Firmware/esp-drone-rs/src/comm/crtp.rs) | CRTP framing, RPYT/stop decode, param/log TOCs, watchdog state machine |
+| [`comm/wifi.rs`](../../Firmware/esp-drone-rs/src/comm/wifi.rs) | WiFi SoftAP (`ESP-DRONE_<MAC>`, `192.168.43.42`) + UDP 2390/2399 |
+| [`comm/radio.rs`](../../Firmware/esp-drone-rs/src/comm/radio.rs) | Core 0 CRTP task — commander, 500 ms watchdog, telemetry logs |

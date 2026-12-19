@@ -17,5 +17,5 @@ mod mixer;
 mod pid;
 mod stabilizer;
 
-pub use attitude::PID_GAIN_MAX;
-pub use stabilizer::{spawn, AttitudeService};
+pub use attitude::{PidAxis, PidTerm, PID_GAIN_MAX};
+pub use stabilizer::{spawn, AttitudeService, MAX_TILT_DEG};

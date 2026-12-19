@@ -5,8 +5,9 @@
 //! through [`MotorGate`]. Output starts only after `att on` while armed, and
 //! thrust `0` keeps every motor at 0. A stale or missing sample disarms.
 //!
-//! The loop is not pinned to a core yet. 1 kHz waits on a faster sensor — at
-//! 250 Hz the MPU-6050 already limits the new information per tick.
+//! The loop is pinned to core 1 with the IMU sample task. 1 kHz waits on a
+//! faster sensor — at 250 Hz the MPU-6050 already limits the new information
+//! per tick.
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -17,12 +18,12 @@ use esp_idf_hal::delay::FreeRtos;
 
 use super::attitude::{
     actuator_to_percent, format_pid_line, format_pid_report, round_gain, wrap_deg,
-    AttitudeController, CascadeGains, PidAxis,
+    AttitudeController, CascadeGains, PidAxis, PidTerm,
 };
 use super::mixer::mix_x;
 use super::pid::PidGains;
 use crate::estimation::AttitudeDeg;
-use crate::safety::{DisarmReason, MotorGate};
+use crate::safety::{log_here, pin_next_thread, DisarmReason, MotorGate, FLIGHT_CORE};
 use crate::sensors::ImuService;
 
 /// Control rate. Matches [`crate::sensors::imu::SAMPLE_HZ`].
@@ -150,8 +151,88 @@ impl AttitudeService {
         Ok(format_pid_line(axis, next))
     }
 
+    /// Read one PID term (used by CRTP param reads).
+    pub fn get_pid_term(&self, axis: PidAxis, term: PidTerm) -> f32 {
+        self.gains
+            .lock()
+            .map(|g| g.get_term(axis, term))
+            .unwrap_or_else(|_| CascadeGains::defaults().get_term(axis, term))
+    }
+
+    /// Write one PID term (used by CRTP param writes). Rounded to 0.0001.
+    pub fn set_pid_term(&self, axis: PidAxis, term: PidTerm, value: f32) -> Result<f32, String> {
+        let rounded = round_gain(value);
+        if !gain_in_range(rounded) {
+            return Err(format!(
+                "gain must be 0..={}",
+                super::attitude::PID_GAIN_MAX
+            ));
+        }
+        let mut gains = self.lock_gains()?;
+        if gains.get_term(axis, term) != rounded {
+            gains.set_term(axis, term, rounded);
+            self.gains_gen.fetch_add(1, Ordering::Release);
+        }
+        Ok(rounded)
+    }
+
+    pub fn imu_ready(&self) -> bool {
+        self.imu_ready
+    }
+
     pub fn is_enabled(&self) -> bool {
         self.enabled.load(Ordering::Acquire)
+    }
+
+    /// Last mixed duties published by the stabilizer. Zeros when attitude is off.
+    pub fn last_duties(&self) -> [u32; 4] {
+        self.report
+            .lock()
+            .ok()
+            .map(|report| report.duties)
+            .unwrap_or([0; 4])
+    }
+
+    /// Current commanded thrust percent (0 when attitude is off).
+    pub fn last_thrust_pct(&self) -> u32 {
+        if !self.is_enabled() {
+            return 0;
+        }
+        self.target
+            .lock()
+            .ok()
+            .map(|target| target.thrust_pct)
+            .unwrap_or(0)
+    }
+
+    /// Atomically update all setpoints from the radio commander.
+    pub fn set_radio_target(
+        &self,
+        roll_deg: f32,
+        pitch_deg: f32,
+        yaw_deg: f32,
+        thrust_pct: u32,
+    ) -> Result<(), String> {
+        self.require_enabled()?;
+        if !roll_deg.is_finite() || !pitch_deg.is_finite() || !yaw_deg.is_finite() {
+            return Err("non-finite setpoint".to_string());
+        }
+        let target = Target {
+            roll_deg: roll_deg.clamp(-MAX_TILT_DEG, MAX_TILT_DEG),
+            pitch_deg: pitch_deg.clamp(-MAX_TILT_DEG, MAX_TILT_DEG),
+            yaw_deg: wrap_deg(yaw_deg),
+            thrust_pct: thrust_pct.min(100),
+        };
+        self.write_target(target)
+    }
+
+    /// Turn attitude mode on if it is off. Used by the radio commander.
+    pub fn ensure_on(&self, yaw_deg: f32) -> Result<(), String> {
+        if self.is_enabled() {
+            Ok(())
+        } else {
+            self.enable(yaw_deg)
+        }
     }
 
     /// Hold level, capture yaw, and force thrust to 0. Rejected if already on.
@@ -321,10 +402,12 @@ pub fn spawn(
     imu: Option<ImuService>,
     service: AttitudeService,
 ) -> anyhow::Result<JoinHandle<()>> {
+    pin_next_thread(FLIGHT_CORE);
     thread::Builder::new()
         .name("stabilizer".into())
         .stack_size(16384)
         .spawn(move || {
+            log_here("stabilizer");
             let Some(imu) = imu else {
                 log::info!("stabilizer idle — no IMU");
                 loop {

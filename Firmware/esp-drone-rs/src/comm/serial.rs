@@ -20,7 +20,7 @@ use joystick::{FlightStick, KeyResult};
 
 use crate::drivers::power::BatteryService;
 use crate::flight::AttitudeService;
-use crate::safety::{MotorGate, UsbLink};
+use crate::safety::{log_here, pin_next_thread, MotorGate, UsbLink, RADIO_CORE};
 use crate::sensors::ImuService;
 
 /// Poll interval when stdin has no data (ms).
@@ -39,10 +39,12 @@ pub fn spawn(
     battery: BatteryService,
     usb: UsbLink,
 ) -> anyhow::Result<JoinHandle<()>> {
+    pin_next_thread(RADIO_CORE);
     thread::Builder::new()
         .name("serial_cmd".into())
         .stack_size(8192)
         .spawn(move || {
+            log_here("serial REPL");
             log::info!("Serial command task ready — disarmed; type 'help'");
             commands::print_help();
 

@@ -22,7 +22,11 @@ From above, M1 and M3 spin clockwise and M4 and M2 spin counterclockwise. Positi
 
 ## Battery
 
-Same 1S divider as the Elegoo build. The cell must not go straight to IO10. Without the divider, `bat` stays "no pack" and arming still works.
+Same 1S divider as the Elegoo build. The cell must not go straight to IO10. Without the divider, `bat` stays "no pack" and arming still works. IO10 is on **ADC1**, so battery sensing coexists cleanly with WiFi SoftAP (ADC2 cannot be used while WiFi is active).
+
+## WiFi / CRTP and dual-core split
+
+The firmware brings up a WiFi SoftAP (`ESP-DRONE_<MAC>`, password `12345678`, IP `192.168.43.42`, UDP `2390`/`2399`) on **Core 0** alongside the serial REPL, USB failsafe, and battery monitor. The IMU sample task and 250 Hz stabilizer are pinned to **Core 1**. Once a radio commander session is live, unplugging USB-C does not cut motors; the 500 ms radio watchdog (and WiFi station disconnect check) handles link-loss disarm instead. See [serial-commands.md](./serial-commands.md).
 
 ## Elegoo image
 
