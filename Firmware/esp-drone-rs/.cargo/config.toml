@@ -9,7 +9,7 @@ rustc-wrapper = "scripts/esp-env.sh"
 [target.'cfg(target_os = "espidf")']
 linker = "ldproxy"
 # Sources ~/export-esp.sh before espflash on `cargo run`.
-runner = "scripts/esp-env.sh espflash flash --monitor"
+runner = "scripts/esp-env.sh espflash flash --monitor --partition-table partitions.csv"
 rustflags = [ "--cfg",  "espidf_time64"]
 
 [unstable]

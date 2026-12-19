@@ -1,0 +1,6 @@
+# Name,   Type, SubType, Offset,  Size, Flags
+# Single factory app, 1.5 MB. Matches CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE.
+# The WiFi/CRTP image is larger than the default 1 MB factory slot.
+nvs,      data, nvs,     ,        0x6000,
+phy_init, data, phy,     ,        0x1000,
+factory,  app,  factory, ,        1500K,

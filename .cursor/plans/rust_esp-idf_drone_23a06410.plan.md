@@ -111,6 +111,7 @@ This file is the only task and decision log. Cursor rule `.cursor/rules/update-p
 
 Newest first. One or two lines. Date is when the decision was recorded.
 
+- 2026-12-19: App partition is ESP-IDF single-app large (1.5 MB factory). The WiFi/CRTP release image is ~1.13 MB and does not fit the default 1 MB slot on the 4 MB SuperMini flash. Cargo's espflash runner passes `partitions.csv` so `flash.sh` uses that table.
 - 2026-12-19: Radio arm chirp runs off the CRTP task so commander packets and the 500 ms watchdog stay live. After attitude enable the stabilizer waits up to 300 ms for a fresh IMU sample before cutting. Serial `arm` still chirps on the REPL thread.
 - 2026-12-19: Radio watchdog disarms (`DisarmReason::LinkLost`) after 500 ms without commander packets or immediately on WiFi station disconnect / UDP peer loss; USB failsafe yields while a radio session is live (`RadioHold`). Explicit remote disarm uses CRTP Generic Commander Stop (`port 7 ch 0 [0]`) from dashboard `--link wifi` (stock phone app has no disarm button: thrust 0 stops motors, watchdog disarms on link loss).
 - 2026-12-19: Dual-core split: IMU sample task and 250 Hz stabilizer pinned to Core 1 (`FLIGHT_CORE`); WiFi/CRTP, serial REPL, USB failsafe, and battery monitor pinned to Core 0 (`RADIO_CORE`).
