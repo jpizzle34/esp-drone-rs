@@ -1,9 +1,9 @@
 //! Mahony attitude filter (gyro + accelerometer).
 //!
 //! Matches the Crazyflie `sensfusion6.c` Mahony path (GPL-3): gyro in °/s,
-//! accelerometer in g, Euler angles in degrees. Axes are the MPU-6050 chip
-//! frame — not yet rotated into the airframe. Yaw integrates gyro only and
-//! drifts without a magnetometer.
+//! accelerometer in g, Euler angles in degrees. Roll and pitch follow the
+//! MPU-6050 chip axes. Gyro Z is already negated so positive yaw is nose right.
+//! Yaw integrates gyro only and drifts without a magnetometer.
 
 /// Roll / pitch / yaw in degrees.
 #[derive(Debug, Clone, Copy, Default)]

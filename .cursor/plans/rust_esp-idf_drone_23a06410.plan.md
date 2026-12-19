@@ -33,8 +33,8 @@ todos:
       content: "Completed: shared LEDC motor wiring, chip-selected battery ADC calibration, and sdkconfig.defaults.<mcu>. Cargo target plus MCU selects the image. SuperMini is the default. A new same-chip layout is a BoardProfile. No runtime board switch."
       status: completed
     - id: board-esp32s3-supermini
-      content: "In progress: ESP32-S3 SuperMini is the default image (xtensa-esp32s3-espidf). Pins: motors M1–M4 IO5/IO8/IO9/IO4, IMU IO11/IO12, battery IO10, LED IO13. USB-C console. Boot on the board is still open. Elegoo profile stays in the tree. Separate from ESP-FLY S3. Does not replace the props-off mixer check."
-      status: pending
+      content: "Completed: ESP32-S3 SuperMini is the default image (xtensa-esp32s3-espidf). Pins: motors M1–M4 IO5/IO8/IO9/IO4, IMU IO11/IO12, battery IO10, LED IO13. USB-C console. Board booted 2026-12-19: IMU ready, serial REPL answered. Elegoo profile stays in the tree. Separate from ESP-FLY S3. Does not replace the props-off mixer check."
+      status: completed
     - id: frame-measure-prop
       content: "Not started: measure the real prop diameter before printing. 55 mm is unverified."
       status: pending
@@ -91,7 +91,7 @@ Build **incrementally with quick wins first**. Each phase has a narrow scope, a 
 
 **End target:** Rust on ESP-IDF (`esp-idf-rs`), FreeRTOS underneath. **Default board:** ESP32-S3 SuperMini (`xtensa-esp32s3-espidf`). Elegoo ESP32-WROOM-32 stays as an alternate image. The stabilizer that is in the tree runs at **250 Hz** and is **not** pinned to a core. A 1 kHz loop and a core 1 pin wait on a faster sensor.
 
-**Near-term focus:** Phases 0–2 are done. Phase 3 firmware is in; the flight exit is not. The next hardware that does not need a flight is the pack divider (`bat` check — **IO10** on SuperMini, **D34** on Elegoo) and the props-off mixer sign check. SuperMini boot on the physical board is still open.
+**Near-term focus:** Phases 0–2 are done. Phase 3 firmware is in; the flight exit is not. SuperMini boot on the physical board is confirmed (2026-12-19). The next hardware that does not need a flight is the pack divider (`bat` check — **IO10** on SuperMini, **D34** on Elegoo) and the props-off mixer sign check.
 
 This file is the only task and decision log. Cursor rule `.cursor/rules/update-plan.mdc` requires updating it when a task is added, started, or completed: set the `todos` status, mark the phase or backlog row with `**Status:**`, and record decisions under `## Decisions`. YAML `pending` covers both **in progress** and **not started**; the todo text and the phase body say which.
 
@@ -99,6 +99,9 @@ This file is the only task and decision log. Cursor rule `.cursor/rules/update-p
 
 Newest first. One or two lines. Date is when the decision was recorded.
 
+- 2026-12-19: Positive yaw is nose right. Firmware negates MPU-6050 gyro Z before bias, Mahony, the IMU stream, and the yaw rate loop. Roll and pitch stay on the chip axes.
+- 2026-12-19: IMU dashboard default serial port is the first of `/dev/ttyACM0` (SuperMini) then `/dev/ttyUSB0` (Elegoo). `--port` still overrides.
+- 2026-12-19: SuperMini physical boot confirmed over USB Serial/JTAG (`/dev/ttyACM0` after usbipd attach). IMU WHO_AM_I=0x68, gyro calibrated, serial REPL answered `imu`. Props-off mixer check and pack divider remain open.
 - 2026-11-28: Battery 1 Hz `bat …V …` telemetry is off by default (`bat on` / `bat off`, same style as IMU). The IMU dashboard sends `bat on` on connect. Pack latch allows ~1.0 V peak-to-peak and PRESENT/SANE highs of 4.70 / 5.20 V so Wokwi ADC wander still reports `ok`; floating near 0 V stays unwired.
 - 2026-11-28: Wokwi battery sense on IO10 uses a potentiometer mid-point stand-in (~1.9 V → pack ~3.8 V after ×2). Real hardware stays 10 kΩ / 10 kΩ; Wokwi ignores resistor dividers on ADC pins, so a battery + two resistors would not drive `bat`.
 - 2026-11-28: Re-checked Wokwi: still no ESP32-S3 SuperMini. XIAO S3 lacks GPIO 11–13; C3/H2 SuperMini parts are wrong MCU. Keep `board-esp32-s3-devkitc-1` in `diagram.json`; draft SuperMini board SVG under `Firmware/esp-drone-rs/boards/esp32s3-supermini/` for a future wokwi-boards PR (VS Code cannot load local custom boards yet).
@@ -285,7 +288,7 @@ espflash flash --monitor target/xtensa-esp32-espidf/debug/drone
 
 | Component            | Where |
 | -------------------- | ----- |
-| Mahony fusion        | `[estimation/fusion.rs](Firmware/esp-drone-rs/src/estimation/fusion.rs)` — MPU axes are the body axes |
+| Mahony fusion        | `[estimation/fusion.rs](Firmware/esp-drone-rs/src/estimation/fusion.rs)` — roll/pitch on MPU axes; gyro Z negated so positive yaw is nose right |
 | Angle/rate PID       | `[flight/pid.rs](Firmware/esp-drone-rs/src/flight/pid.rs)`, `[flight/attitude.rs](Firmware/esp-drone-rs/src/flight/attitude.rs)` |
 | X-quad mixer         | `[flight/mixer.rs](Firmware/esp-drone-rs/src/flight/mixer.rs)` |
 | 250 Hz stabilizer    | `[flight/stabilizer.rs](Firmware/esp-drone-rs/src/flight/stabilizer.rs)` — not 1 kHz, not pinned to a core |
@@ -379,13 +382,15 @@ Show pack voltage on the IMU dashboard (`[tools/imu-dashboard](tools/imu-dashboa
 
 ### ESP32-S3 Type-C SuperMini
 
-**Status:** in progress.
+**Status:** completed (2026-12-19).
 
 The firmware default image is the ESP32-S3 SuperMini (`xtensa-esp32s3-espidf`, `MCU=esp32s3`, feature `board-esp32s3-supermini`). ESP32-S3 is Xtensa LX7. Console is USB Serial/JTAG on the Type-C port. Wokwi still has no S3 SuperMini part; the sim keeps ESP32-S3-DevKitC-1 on the same pins, with a draft board SVG in `Firmware/esp-drone-rs/boards/esp32s3-supermini/`. README and `docs/hardware/` match this default.
 
 Pin map (`docs/hardware/esp32s3-supermini.md`): motors IO5 (M1), IO8 (M2), IO9 (M3), IO4 (M4), IMU SDA IO11 / SCL IO12, battery IO10 (ADC1, same 10 kΩ / 10 kΩ divider), status LED IO13. GPIO 3 is unused.
 
 The Elegoo profile stays in the tree and builds only with the ESP32 target. This is a different board from `p5-esp-fly-s3`. The props-off mixer check stays open. Physical boot on the SuperMini board is still open.
+
+On 2026-12-19 the board booted the Rust firmware over USB-C: MPU-6050 init OK, gyro calibrated, serial REPL answered `imu` with roll/pitch/yaw.
 
 **Exit:** the SuperMini boots the Rust firmware and the serial REPL answers. The pin map and docs are already written down.
 

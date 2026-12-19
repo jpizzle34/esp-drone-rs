@@ -19,7 +19,7 @@ After reset the firmware boots **disarmed** — motors stay off until `arm`. Boo
 4. Serial REPL starts (`Serial command task ready — disarmed; type 'help'`)
 5. Status LED — two quick blinks, then 500 ms heartbeat
 
-The IMU samples at **250 Hz** in the background (Mahony roll/pitch/yaw in the chip frame). Lines **do not print** until `imu on`. Gyro bias is averaged at boot — leave the board still for about a second after reset. Yaw has no magnetometer and will drift. `imu cal` repeats the bias average and re-aligns roll/pitch to gravity. Bad I2C / all-zero samples are rejected: fusion and the last good attitude are held until the sensor recovers.
+The IMU samples at **250 Hz** in the background (Mahony roll/pitch/yaw). Positive yaw is nose right: gyro Z is negated from the MPU-6050 chip sign so the stream, fusion, and stabilizer share that convention. Lines **do not print** until `imu on`. Gyro bias is averaged at boot — leave the board still for about a second after reset. Yaw has no magnetometer and will drift. `imu cal` repeats the bias average and re-aligns roll/pitch to gravity. Bad I2C / all-zero samples are rejected: fusion and the last good attitude are held until the sensor recovers.
 
 ## Arming gate (Phase 2)
 
@@ -90,7 +90,7 @@ The guard stays off until the reading is stable inside the 1S window for about a
 
 ## Attitude mode (`att on`)
 
-Closed-loop angle mode. The 250 Hz stabilizer reads Mahony attitude (chip frame, same axes as the IMU stream) and mixes corrections onto the POC X layout: **M1** front-right, **M2** back-right, **M3** back-left, **M4** front-left.
+Closed-loop angle mode. The 250 Hz stabilizer reads Mahony attitude (same axes as the IMU stream; positive yaw is nose right) and mixes corrections onto the POC X layout: **M1** front-right, **M2** back-right, **M3** back-left, **M4** front-left.
 
 - **`att on`** requires **armed**. It zeros thrust, sets roll and pitch to 0, and holds the yaw at the moment you enabled it.
 - Motors stay at 0 until **`att thrust`**. Thrust is collective percent; roll, pitch, and yaw are added around it.
@@ -105,7 +105,7 @@ att thr 20% sp=+0.0/+0.0/+12.3 meas=+1.2/-0.4/+12.1 | M1=22 M2=22 M3=18 M4=18
 
 `sp` is the setpoint (roll/pitch/yaw) and `meas` is the fused attitude. The low side spins up: a right-side-down tilt (`meas` roll positive, setpoint 0) raises **M1/M2**, and a nose-up tilt raises **M2/M3**.
 
-**Bench check, props off:** `arm`, then `att on`, then `att thrust 15`. Tilt the board and watch the low side come up. `att off` or `disarm` before putting it down and walking away. Yaw has no magnetometer and will drift. The chip axes are not rotated into an airframe yet — this holds the IMU axes, not a finished frame.
+**Bench check, props off:** `arm`, then `att on`, then `att thrust 15`. Tilt the board and watch the low side come up. `att off` or `disarm` before putting it down and walking away. Yaw has no magnetometer and will drift. Positive yaw is nose right. Roll and pitch still follow the MPU-6050 chip axes.
 
 ## PID gains (`pid`)
 

@@ -2,6 +2,9 @@
 //!
 //! The serial stream is off by default. Sampling and fusion run either way so
 //! `imu` can report the latest attitude.
+//!
+//! Airframe positive yaw is nose right. Gyro Z is negated after the chip read
+//! so bias, fusion, the serial stream, and the stabilizer share that sign.
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -165,7 +168,14 @@ fn calibrate(mpu: &mut Mpu6050<'static>) -> anyhow::Result<GyroCal> {
 }
 
 fn read_valid_sample(mpu: &mut Mpu6050<'static>) -> anyhow::Result<ImuSample> {
-    mpu.read_sample()
+    let mut sample = mpu.read_sample()?;
+    sample.gyro_dps = airframe_gyro(sample.gyro_dps);
+    Ok(sample)
+}
+
+/// Map MPU-6050 gyro rates into the airframe: positive Z is nose-right yaw.
+fn airframe_gyro(gyro_dps: [f32; 3]) -> [f32; 3] {
+    [gyro_dps[0], gyro_dps[1], -gyro_dps[2]]
 }
 
 fn log_bias(cal: &GyroCal) {

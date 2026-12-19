@@ -3,10 +3,10 @@
 //! Gains are the ESP32 (non-S2) defaults from Crazyflie `pid.h` (GPL-3).
 //! Angle error becomes a rate command; rate error against the gyro becomes an
 //! actuator on the Crazyflie uint16 thrust scale. The stabilizer converts that
-//! to percent. Axes stay in the MPU-6050 chip frame, same as Mahony — there is
-//! no airframe rotation yet. Gyro pitch is not negated, because the euler
-//! angles are in that same frame (`controller_pid.c` negates pitch only after
-//! its own sensor alignment).
+//! to percent. Roll and pitch stay in the MPU-6050 chip frame, same as Mahony.
+//! Gyro Z is already negated so positive yaw is nose right. Gyro pitch is not
+//! negated, because the euler angles are in that same frame (`controller_pid.c`
+//! negates pitch only after its own sensor alignment).
 
 use crate::estimation::AttitudeDeg;
 
@@ -234,7 +234,7 @@ impl AttitudeController {
         self.yaw_rate.reset();
     }
 
-    /// One cascade step. Angles and gyro are degrees and °/s in the chip frame.
+    /// One cascade step. Angles and gyro are degrees and °/s. Positive yaw is nose right.
     pub fn update(
         &mut self,
         desired: AttitudeDeg,
