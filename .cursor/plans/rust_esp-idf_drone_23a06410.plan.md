@@ -27,7 +27,7 @@ todos:
       content: "Not started: wire the pack divider and confirm bat on the bench — SuperMini IO10 (or Elegoo D34): 10 kΩ LiPo+ to sense, 10 kΩ sense to GND, 100 nF to GND. Do not tie the cell straight to the pin. No flight required."
       status: pending
     - id: p3-mixer-check
-      content: "Not started: props-off mixer sign check — arm, att on, att thrust 15, low side speeds up. No flight required."
+      content: "Not started: props-off mixer sign check — arm, att on, att thrust 15, low side speeds up. No flight required. 2026-12-19 mixer review: X-mix signs match SuperMini M1 IO5 FR / M2 IO8 BR / M3 IO9 BL / M4 IO4 FL; log corrections raise the low side. Hardware tilt check still open. Hold the craft level so all four duties stay non-zero."
       status: pending
     - id: p3-att-imu-recover
       content: "In progress: att thrust was cutting motors because IMU recover() slept ~300 ms, past the 100 ms stale-sample disarm. Short I2C faults now only clear the FIFOs. Hardware retest still needed — a new SuperMini (USB serial D4:05:92:40:E1:A4, COM6) appeared 2026-12-19, then USB dropped during usbipd attach before flash."
@@ -53,15 +53,18 @@ todos:
     - id: p3-usb-failsafe
       content: "Completed: SuperMini USB unplug cuts motors after the host has been seen (~500 ms latch, ~250 ms drop). Replug stays disarmed. Wokwi without SOF stays idle. Elegoo UART cannot see host SOF. Bench unplug retest still needed."
       status: completed
+    - id: p3-two-prop-low-thrust
+      content: "Completed: user confirmed all four motors can spin. Earlier two/three-prop logs were mixer clamp on a nose-up hold, not a dead M4. Remaining issue is PID overshoot/instability, tracked under mixer check and tethered hover."
+      status: completed
     - id: p3-tether-hover
-      content: "Not started: tethered hover, then rate-then-angle tune. Phase 3 exit. Airframe AUW is 90 g."
+      content: "Not started: tethered hover, then rate-then-angle tune. Phase 3 exit. Airframe AUW is 90 g. 2026-12-19: user reports all motors spin but the craft is unstable and may overshoot. Do mixer sign check first, then rate then angle, props-off until tethered. Do not fly untethered. Boot gains stay Crazyflie ESP32 defaults until that tune."
       status: pending
     - id: p4-wifi-crtp
       content: "Completed (firmware + dashboard): Phase 4 — WiFi SoftAP (ESP-DRONE_<MAC>, 192.168.43.42, UDP 2390/2399), CRTP link/platform/mem/param/log/RPYT/stop, 500 ms + station-disconnect watchdog, core 0/1 split, dashboard --link wifi with explicit Disarm. Hardware/phone flight check still needed."
       status: completed
     - id: p4-wifi-thrust-dead
-      content: "In progress: WiFi thrust chirps (radio arm) then ignores further input. Arm chirp blocked the CRTP task ~1 s; attitude then started on a possibly stale IMU sample and the 100 ms watchdog cut motors, re-locking thrust."
-      status: in_progress
+      content: "Completed: LiteWing USB-powered tests chirped then browned out. Pack-powered retest 2026-12-19: chirp, arm, thrust with motor duties, no BOD. Two-prop observation is pitch correction on a nose-up held board, not this brownout cut."
+      status: completed
     - id: p5-autoland
       content: "Not started: auto-land thresholds beyond the existing low-pack cut"
       status: pending
@@ -103,7 +106,7 @@ Build **incrementally with quick wins first**. Each phase has a narrow scope, a 
 
 **End target:** Rust on ESP-IDF (`esp-idf-rs`), FreeRTOS underneath. **Default board:** ESP32-S3 SuperMini (`xtensa-esp32s3-espidf`). Elegoo ESP32-WROOM-32 stays as an alternate image. The stabilizer runs at **250 Hz** pinned to **Core 1** alongside the IMU sample task; WiFi/CRTP, serial REPL, USB failsafe, and battery monitor run on **Core 0**. A 1 kHz loop waits on a faster sensor.
 
-**Near-term focus:** Phases 0–2 are done. Phase 3 firmware is in; the flight exit is not. SuperMini boot on the physical board is confirmed (2026-12-19). The next hardware that does not need a flight is the pack divider (`bat` check — **IO10** on SuperMini, **D34** on Elegoo) and the props-off mixer sign check.
+**Near-term focus:** Phases 0–2 are done. Phase 3 firmware is in; the flight exit is not. SuperMini boot on the physical board is confirmed (2026-12-19). Pack-powered LiteWing thrust works, and the user confirmed all four motors can spin. Mixer mapping looks correct. Remaining flight issue is PID overshoot. Next hardware with no flight: props-off mixer sign check (hold level, `att thrust 15`, low side speeds up), then a conservative rate-then-angle tune on a tether. Pack divider (`bat` — **IO10** on SuperMini, **D34** on Elegoo) is still unwired.
 
 This file is the only task and decision log. Cursor rule `.cursor/rules/update-plan.mdc` requires updating it when a task is added, started, or completed: set the `todos` status, mark the phase or backlog row with `**Status:**`, and record decisions under `## Decisions`. YAML `pending` covers both **in progress** and **not started**; the todo text and the phase body say which.
 
@@ -111,6 +114,11 @@ This file is the only task and decision log. Cursor rule `.cursor/rules/update-p
 
 Newest first. One or two lines. Date is when the decision was recorded.
 
+- 2026-12-19: User confirmed all four motors can spin. Mixer review: `mix_x` signs and SuperMini pins M1 IO5 FR, M2 IO8 BR, M3 IO9 BL, M4 IO4 FL match the log (nose-down raises front, nose-up raises rear, left-down raises left). Remaining instability is PID overshoot at Crazyflie ESP32 defaults, not mix mapping. No gain change and no flash this turn. Tune path: props-off mixer check, then rate, then angle, then tethered hover.
+- 2026-12-19: Above 25% retry: user saw 3 props spin. Serial held M4 (front-left, IO4) at 0 through 29–37% and at 1–2% at 43–44%, while M1/M2/M3 had duty. Brief 52% commanded M4=40. Mixer/pin map unchanged; M4 still needs a props-off spin check.
+- 2026-12-19: Pack-powered LiteWing thrust works (no BOD). Rest pitch ~+6 to +8°. At 2–16% thrust the mixer clamped front M1/M4 to 0 and drove rear M2/M3; 24% and 42% commanded all four. Two props firing is attitude correction on a nose-up held board, not a pin-map or mixer-sign bug. Firmware unchanged.
+- 2026-12-19: Latest LiteWing USB test: chirp, arm, 22% thrust with motor duties, then USB drop. Retry chirped and armed, then `BOD` before any `att thr` line. User sees chirp then no thrust because the board browns out on USB power.
+- 2026-12-19: LiteWing SuperMini capture: first radio arm applied 37% thrust then the 500 ms commander watchdog (`Timeout`) cut motors. A second arm tracked live thrust 53%→0→59% until `BOD` brownout on USB power. IMU sample-lost was not the cut.
 - 2026-12-19: App partition is ESP-IDF single-app large (1.5 MB factory). The WiFi/CRTP release image is ~1.13 MB and does not fit the default 1 MB slot on the 4 MB SuperMini flash. Cargo's espflash runner passes `partitions.csv` so `flash.sh` uses that table.
 - 2026-12-19: Radio arm chirp runs off the CRTP task so commander packets and the 500 ms watchdog stay live. After attitude enable the stabilizer waits up to 300 ms for a fresh IMU sample before cutting. Serial `arm` still chirps on the REPL thread.
 - 2026-12-19: Radio watchdog disarms (`DisarmReason::LinkLost`) after 500 ms without commander packets or immediately on WiFi station disconnect / UDP peer loss; USB failsafe yields while a radio session is live (`RadioHold`). Explicit remote disarm uses CRTP Generic Commander Stop (`port 7 ch 0 [0]`) from dashboard `--link wifi` (stock phone app has no disarm button: thrust 0 stops motors, watchdog disarms on link loss).
@@ -300,7 +308,7 @@ espflash flash --monitor target/xtensa-esp32-espidf/debug/drone
 
 ## Phase 3 — Flyable MVP (closed loop)
 
-**Status:** in progress. The firmware task is completed. The exit checks are **not started**. Airframe all-up weight is 90 g.
+**Status:** in progress. The firmware task is completed. The exit checks are **not started**. Airframe all-up weight is 90 g. All four motors can spin; remaining issue is PID overshoot. Mixer code review matches the pin map; the props-off tilt check is still open.
 
 **Goal:** Tethered hover with **serial setpoints** — first real flight on Rust, still no WiFi.
 
@@ -330,13 +338,49 @@ C reference, for the port: `[sensfusion6.c](Firmware/esp-drone/components/core/c
 
 `arm`, then `att on`, then `att thrust 15`. Tilt the board and watch the low side speed up. Props stay off. Same check as `[docs/hardware/serial-commands.md](docs/hardware/serial-commands.md)`.
 
+2026-12-19 pack-powered LiteWing: rest pitch was about +8°. At `att thrust 15` and below, serial showed `M1=0 M4=0` and rear `M2`/`M3` near 30%. That is the level-hold loop lowering a nose-up craft, and a held board winds the rate I-term so the rear pair stays high even at 2% stick. Hold the craft level for this check so all four duties stay non-zero, then tilt.
+
+Same-day mixer review: equations and SuperMini pin order match that log. User later confirmed all motors spin. This tilt check is still the next props-off step before any gain change.
+
+### Four-prop check at low thrust
+
+**Status:** completed (2026-12-19). User confirmed all four motors can spin. Earlier two- and three-prop logs were the mixer clamping a nose-up hold, not a dead channel.
+
+Hold the craft level so measured pitch is near 0. Arm, raise thrust above about 25%, and confirm M1–M4 all spin. The 2026-12-19 log commanded all four at 24% (`M1=13 M2=37 M3=35 M4=11`) and 42% (`M1=27 M2=55 M3=58 M4=28`). If those duties appear on serial and a front prop still does not move, check that motor, MOSFET, and wiring.
+
+Retry the same day: user raised stick above 25% and saw 3 props spin. Serial at 29–37% was `M1=16–31 M2=62–74 M3=46–49 M4=0` with pitch still about +4.7°. At 43–44% M4 was only 1–2%. A brief 52% pulse commanded `M4=40`. Later the same day the user reported that all motors spin; the remaining complaint is instability and possible overshoot.
+
 ### USB failsafe
 
 **Status:** completed (2026-12-19). SuperMini USB Serial/JTAG host drop disarms and cuts motors. The guard latches after about 500 ms of host frames, then cuts after about 250 ms without them. Replug stays disarmed. Wokwi without SOF stays idle so simulator `arm` still works. Elegoo CP2102 UART cannot see USB host frames. Bench unplug retest is still open.
 
+### Mixer review (code + log)
+
+**Status:** completed as a firmware review (2026-12-19). The props-off tilt check is still open.
+
+`mix_x` in `flight/mixer.rs`:
+
+```text
+M1 FR IO5 = thrust - roll + pitch - yaw
+M2 BR IO8 = thrust - roll - pitch + yaw
+M3 BL IO9 = thrust + roll - pitch - yaw
+M4 FL IO4 = thrust + roll + pitch + yaw
+```
+
+Positive roll drops the right side. Positive pitch raises the nose. Positive yaw (nose right) speeds M2/M4. Latest thrust logs raise the low side: nose-down `meas pitch -4.8°` commanded front `M1/M4`; nose-up `+6.3°` later drove rear `M2/M3`; left-down roll raised left motors. Mix outputs slam to **0** at 2–10% thrust; they did not slam to 100 (peak duty 90). Mix mapping is not the instability source.
+
 ### Tethered hover and tune
 
 **Status:** not started. Airframe all-up weight is 90 g. Hover and tune have not started.
+
+2026-12-19 user report: all motors spin, craft is unstable and looks like it may overshoot. Latest holds at 6–10% thrust show pitch crossing through level (`-4.8°` → `+6.3°` → `-3.5°`) and a later 6–9% hold with pitch about `-4.9°..+3.7°`, motors repeatedly at 0. Held-craft logs also wind the I-term (rear duties stay high at 2% stick). Boot gains are still Crazyflie ESP32 defaults: angle roll/pitch `5.9 2.9 0`, yaw `6 1 0.35`, rate roll/pitch `250 500 2.5`, yaw-rate `120 16.7 0`. No default-gain change this turn — the overshoot holds were well below hover, with 0-clamps, so a flash is not justified yet.
+
+Safe tune path, props stay off until the tethered hover:
+
+1. Props-off mixer sign check: `arm`, `att on`, `att thrust 15`, hold level, tilt, low side speeds up.
+2. If a later tethered hover oscillates, lower **rate** roll/pitch first (start near `pid roll-rate 180 350 2.5` and the same on `pitch-rate`). Do not raise gains. Revert with `pid defaults`.
+3. Then angle P, still conservative.
+4. Tethered hover only. USB unplug must cut the motors. No untethered flight.
 
 Hold roughly level in angle mode, manual thrust for altitude, disarm still instant, then rate-then-angle tune. USB unplug must cut the motors.
 
@@ -352,7 +396,11 @@ Hold roughly level in angle mode, manual thrust for altitude, disarm still insta
 
 ## Phase 4 — WiFi + CRTP (product control path)
 
-**Status:** completed (2026-12-19) in firmware and dashboard (`--link wifi`). Hardware/phone flight verification remains open. WiFi thrust-after-chirp hang is a firmware fix in progress pending hardware retest.
+**Status:** completed (2026-12-19) in firmware and dashboard (`--link wifi`). Hardware/phone flight verification remains open. Pack-powered LiteWing retest on 2026-12-19 applied thrust without brownout. USB-only tests had browned out.
+
+### Pack-powered thrust retest
+
+**Status:** completed (2026-12-19). USB-only LiteWing tests chirped, then browned out. With the pack connected, the same board chirped, armed, applied thrust, and stayed up until the 500 ms radio watchdog. The later two-prop report is a separate mixer/attitude observation, tracked under Phase 3.
 
 **Goal:** Existing ESP-Drone mobile app works again.
 
