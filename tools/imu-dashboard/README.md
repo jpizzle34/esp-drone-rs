@@ -2,7 +2,7 @@
 
 Graphs attitude, accel, and gyro from the ESP32 serial IMU stream in a browser.
 
-Free the serial port first. Stop `cargo`, `espflash`, or any other monitor that holds `/dev/ttyUSB0`.
+Free the serial port first. Stop `cargo`, `espflash`, or any other monitor that holds the board (`/dev/ttyACM0` on SuperMini, `/dev/ttyUSB0` on Elegoo).
 
 ## Run
 
@@ -23,12 +23,12 @@ The readout and the 3D view show pack voltage from the board's opt-in 1 Hz `bat 
 Pass flags after `--`:
 
 ```bash
-npm start -- --port /dev/ttyUSB0 --hz 50 --no-reset
+npm start -- --port /dev/ttyACM0 --hz 50 --no-reset
 ```
 
 | Flag | Default | Meaning |
 |------|---------|---------|
-| `--port PATH` | `/dev/ttyUSB0` | Serial device |
+| `--port PATH` | first of `/dev/ttyACM0`, `/dev/ttyUSB0` that exists | Serial device |
 | `--baud N` | `115200` | Baud rate |
 | `--hz N` | `25` | IMU stream rate (1-100) |
 | `--host ADDR` | `127.0.0.1` | Bind address |

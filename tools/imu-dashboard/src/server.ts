@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -66,9 +67,17 @@ type OutMessage =
 
 class PortError extends Error {}
 
+/** SuperMini USB Serial/JTAG is ttyACM0; Elegoo CP2102 is ttyUSB0. */
+function defaultSerialPort(): string {
+  for (const candidate of ["/dev/ttyACM0", "/dev/ttyUSB0"]) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return "/dev/ttyACM0";
+}
+
 function parseArgs(argv: string[]) {
   const opts = {
-    port: "/dev/ttyUSB0",
+    port: defaultSerialPort(),
     baud: 115200,
     hz: 25,
     host: "127.0.0.1",
@@ -106,7 +115,7 @@ function parseArgs(argv: string[]) {
       case "--help":
       case "-h":
         console.log(`Usage: npm start -- [options]
-  --port PATH        serial device (default /dev/ttyUSB0)
+  --port PATH        serial device (default: /dev/ttyACM0, else /dev/ttyUSB0)
   --baud N           baud rate (default 115200)
   --hz N             imu stream rate 1-100 (default 25)
   --host ADDR        bind address (default 127.0.0.1)
