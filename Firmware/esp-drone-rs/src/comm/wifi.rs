@@ -116,13 +116,12 @@ impl WifiUdpLink {
         }));
 
         let sta_netif = EspNetif::new(NetifStack::Sta).context("create STA netif")?;
-        let ap_netif = EspNetif::new_with_conf(&ap_conf).context("create AP netif 192.168.43.42")?;
+        let ap_netif =
+            EspNetif::new_with_conf(&ap_conf).context("create AP netif 192.168.43.42")?;
         let driver = WifiDriver::new(modem, sysloop, Some(nvs)).context("create WifiDriver")?;
         let mut wifi = EspWifi::wrap_all(driver, sta_netif, ap_netif).context("wrap EspWifi")?;
 
-        let mac = wifi
-            .get_mac(WifiDeviceId::Ap)
-            .context("read WiFi AP MAC")?;
+        let mac = wifi.get_mac(WifiDeviceId::Ap).context("read WiFi AP MAC")?;
         let ssid = format!(
             "ESP-DRONE_{:02X}{:02X}{:02X}{:02X}{:02X}{:02X}",
             mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]

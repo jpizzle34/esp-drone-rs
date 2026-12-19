@@ -7,6 +7,7 @@
 //!   attitude.rs    — angle → rate cascade
 //!   mixer.rs       — X-quad motor mixing
 //!   stabilizer.rs  — control task (APP-side; rate matches the IMU)
+//!   pid_store.rs   — NVS persist of the six PID loops
 //! ```
 //!
 //! Reference C: `stabilizer.c`, `controller_pid.c`, `attitude_pid_controller.c`,
@@ -15,6 +16,7 @@
 mod attitude;
 mod mixer;
 mod pid;
+mod pid_store;
 mod stabilizer;
 
 pub use attitude::{PidAxis, PidTerm, PID_GAIN_MAX};

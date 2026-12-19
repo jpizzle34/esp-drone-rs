@@ -168,7 +168,7 @@
             <h2>PID</h2>
             <span id="pidState" class="state">Defaults</span>
           </div>
-          <p class="hint">Angle loop, then rate loop. Apply writes Kp Ki Kd, from 0 to 5000. A changed loop clears its integrator. Props off while tuning.</p>
+          <p class="hint">Angle loop, then rate loop. Apply writes Kp Ki Kd for this boot only, from 0 to 5000. Save default stores the applied set on the board. A changed loop clears its integrator. Props off while tuning.</p>
           <div class="pid-table">
             <div class="pid-label"></div>
             <div class="pid-label">Kp</div>
@@ -204,6 +204,7 @@
           <div class="row">
             <button id="btnPidRead" type="button">read</button>
             <button id="btnPidApply" type="button">apply</button>
+            <button id="btnPidSave" type="button">save default</button>
             <button id="btnPidDefaults" type="button">defaults</button>
           </div>
         </section>

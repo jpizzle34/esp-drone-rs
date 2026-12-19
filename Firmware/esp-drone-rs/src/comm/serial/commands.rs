@@ -42,7 +42,9 @@ Commands:
   att pitch <deg>            Pitch setpoint, -30..+30 (nose up is +)
   att yaw <deg>              Yaw setpoint, degrees
   pid                        Angle and rate PID gains (kp ki kd)
-  pid defaults               Restore ESP32 Crazyflie defaults
+  pid defaults               Restore the saved boot defaults
+  pid save                   Overwrite boot defaults with the applied gains
+  pid factory                Restore Crazyflie factory gains in RAM only
   pid <loop> <kp> <ki> <kd>  Set roll, pitch, yaw, roll-rate, pitch-rate, or yaw-rate";
 
 /// Side effect requested after a command line is handled.
@@ -140,9 +142,14 @@ pub fn handle_line(
         ["att", "yaw", deg] => (att_axis(attitude, deg, Axis::Yaw), CommandAction::None),
         ["pid"] => (attitude.pid_report(), CommandAction::None),
         ["pid", "defaults"] => (attitude.reset_pid(), CommandAction::None),
+        ["pid", "save"] => (attitude.save_pid(), CommandAction::None),
+        ["pid", "factory"] => (attitude.factory_pid(), CommandAction::None),
         ["pid", axis, kp, ki, kd] => (pid_set(attitude, axis, kp, ki, kd), CommandAction::None),
         ["pid", ..] => (
-            Err("usage: pid | pid defaults | pid <loop> <kp> <ki> <kd>".to_string()),
+            Err(
+                "usage: pid | pid defaults | pid save | pid factory | pid <loop> <kp> <ki> <kd>"
+                    .to_string(),
+            ),
             CommandAction::None,
         ),
         _ => (

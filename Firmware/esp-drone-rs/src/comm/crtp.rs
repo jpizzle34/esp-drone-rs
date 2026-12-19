@@ -515,51 +515,222 @@ pub struct LogDesc {
     pub ltype: u8,
 }
 
-/// Parameter TOC exposed over Port 2 (21 entries).
+/// Parameter TOC exposed over Port 2 (24 entries).
 pub const PARAM_TOC: &[ParamDesc] = &[
-    ParamDesc { group: "pid_attitude", name: "roll_kp", ptype: PARAM_FLOAT },
-    ParamDesc { group: "pid_attitude", name: "roll_ki", ptype: PARAM_FLOAT },
-    ParamDesc { group: "pid_attitude", name: "roll_kd", ptype: PARAM_FLOAT },
-    ParamDesc { group: "pid_attitude", name: "pitch_kp", ptype: PARAM_FLOAT },
-    ParamDesc { group: "pid_attitude", name: "pitch_ki", ptype: PARAM_FLOAT },
-    ParamDesc { group: "pid_attitude", name: "pitch_kd", ptype: PARAM_FLOAT },
-    ParamDesc { group: "pid_attitude", name: "yaw_kp", ptype: PARAM_FLOAT },
-    ParamDesc { group: "pid_attitude", name: "yaw_ki", ptype: PARAM_FLOAT },
-    ParamDesc { group: "pid_attitude", name: "yaw_kd", ptype: PARAM_FLOAT },
-    ParamDesc { group: "pid_rate", name: "roll_kp", ptype: PARAM_FLOAT },
-    ParamDesc { group: "pid_rate", name: "roll_ki", ptype: PARAM_FLOAT },
-    ParamDesc { group: "pid_rate", name: "roll_kd", ptype: PARAM_FLOAT },
-    ParamDesc { group: "pid_rate", name: "pitch_kp", ptype: PARAM_FLOAT },
-    ParamDesc { group: "pid_rate", name: "pitch_ki", ptype: PARAM_FLOAT },
-    ParamDesc { group: "pid_rate", name: "pitch_kd", ptype: PARAM_FLOAT },
-    ParamDesc { group: "pid_rate", name: "yaw_kp", ptype: PARAM_FLOAT },
-    ParamDesc { group: "pid_rate", name: "yaw_ki", ptype: PARAM_FLOAT },
-    ParamDesc { group: "pid_rate", name: "yaw_kd", ptype: PARAM_FLOAT },
-    ParamDesc { group: "flightmode", name: "stabModeRoll", ptype: PARAM_UINT8 },
-    ParamDesc { group: "flightmode", name: "stabModePitch", ptype: PARAM_UINT8 },
-    ParamDesc { group: "flightmode", name: "stabModeYaw", ptype: PARAM_UINT8 },
+    ParamDesc {
+        group: "pid_attitude",
+        name: "roll_kp",
+        ptype: PARAM_FLOAT,
+    },
+    ParamDesc {
+        group: "pid_attitude",
+        name: "roll_ki",
+        ptype: PARAM_FLOAT,
+    },
+    ParamDesc {
+        group: "pid_attitude",
+        name: "roll_kd",
+        ptype: PARAM_FLOAT,
+    },
+    ParamDesc {
+        group: "pid_attitude",
+        name: "pitch_kp",
+        ptype: PARAM_FLOAT,
+    },
+    ParamDesc {
+        group: "pid_attitude",
+        name: "pitch_ki",
+        ptype: PARAM_FLOAT,
+    },
+    ParamDesc {
+        group: "pid_attitude",
+        name: "pitch_kd",
+        ptype: PARAM_FLOAT,
+    },
+    ParamDesc {
+        group: "pid_attitude",
+        name: "yaw_kp",
+        ptype: PARAM_FLOAT,
+    },
+    ParamDesc {
+        group: "pid_attitude",
+        name: "yaw_ki",
+        ptype: PARAM_FLOAT,
+    },
+    ParamDesc {
+        group: "pid_attitude",
+        name: "yaw_kd",
+        ptype: PARAM_FLOAT,
+    },
+    ParamDesc {
+        group: "pid_rate",
+        name: "roll_kp",
+        ptype: PARAM_FLOAT,
+    },
+    ParamDesc {
+        group: "pid_rate",
+        name: "roll_ki",
+        ptype: PARAM_FLOAT,
+    },
+    ParamDesc {
+        group: "pid_rate",
+        name: "roll_kd",
+        ptype: PARAM_FLOAT,
+    },
+    ParamDesc {
+        group: "pid_rate",
+        name: "pitch_kp",
+        ptype: PARAM_FLOAT,
+    },
+    ParamDesc {
+        group: "pid_rate",
+        name: "pitch_ki",
+        ptype: PARAM_FLOAT,
+    },
+    ParamDesc {
+        group: "pid_rate",
+        name: "pitch_kd",
+        ptype: PARAM_FLOAT,
+    },
+    ParamDesc {
+        group: "pid_rate",
+        name: "yaw_kp",
+        ptype: PARAM_FLOAT,
+    },
+    ParamDesc {
+        group: "pid_rate",
+        name: "yaw_ki",
+        ptype: PARAM_FLOAT,
+    },
+    ParamDesc {
+        group: "pid_rate",
+        name: "yaw_kd",
+        ptype: PARAM_FLOAT,
+    },
+    ParamDesc {
+        group: "flightmode",
+        name: "stabModeRoll",
+        ptype: PARAM_UINT8,
+    },
+    ParamDesc {
+        group: "flightmode",
+        name: "stabModePitch",
+        ptype: PARAM_UINT8,
+    },
+    ParamDesc {
+        group: "flightmode",
+        name: "stabModeYaw",
+        ptype: PARAM_UINT8,
+    },
+    ParamDesc {
+        group: "pid_store",
+        name: "save",
+        ptype: PARAM_UINT8,
+    },
+    ParamDesc {
+        group: "pid_store",
+        name: "restore",
+        ptype: PARAM_UINT8,
+    },
+    ParamDesc {
+        group: "pid_store",
+        name: "factory",
+        ptype: PARAM_UINT8,
+    },
 ];
 
 /// Log TOC exposed over Port 5 (18 entries).
 pub const LOG_TOC: &[LogDesc] = &[
-    LogDesc { group: "stabilizer", name: "roll", ltype: LOG_FLOAT },
-    LogDesc { group: "stabilizer", name: "pitch", ltype: LOG_FLOAT },
-    LogDesc { group: "stabilizer", name: "yaw", ltype: LOG_FLOAT },
-    LogDesc { group: "stabilizer", name: "thrust", ltype: LOG_FLOAT },
-    LogDesc { group: "acc", name: "x", ltype: LOG_FLOAT },
-    LogDesc { group: "acc", name: "y", ltype: LOG_FLOAT },
-    LogDesc { group: "acc", name: "z", ltype: LOG_FLOAT },
-    LogDesc { group: "gyro", name: "x", ltype: LOG_FLOAT },
-    LogDesc { group: "gyro", name: "y", ltype: LOG_FLOAT },
-    LogDesc { group: "gyro", name: "z", ltype: LOG_FLOAT },
-    LogDesc { group: "imu", name: "temp", ltype: LOG_FLOAT },
-    LogDesc { group: "pm", name: "vbat", ltype: LOG_FLOAT },
-    LogDesc { group: "pm", name: "state", ltype: LOG_INT8 },
-    LogDesc { group: "motor", name: "m1", ltype: LOG_UINT32 },
-    LogDesc { group: "motor", name: "m2", ltype: LOG_UINT32 },
-    LogDesc { group: "motor", name: "m3", ltype: LOG_UINT32 },
-    LogDesc { group: "motor", name: "m4", ltype: LOG_UINT32 },
-    LogDesc { group: "sys", name: "armed", ltype: LOG_UINT8 },
+    LogDesc {
+        group: "stabilizer",
+        name: "roll",
+        ltype: LOG_FLOAT,
+    },
+    LogDesc {
+        group: "stabilizer",
+        name: "pitch",
+        ltype: LOG_FLOAT,
+    },
+    LogDesc {
+        group: "stabilizer",
+        name: "yaw",
+        ltype: LOG_FLOAT,
+    },
+    LogDesc {
+        group: "stabilizer",
+        name: "thrust",
+        ltype: LOG_FLOAT,
+    },
+    LogDesc {
+        group: "acc",
+        name: "x",
+        ltype: LOG_FLOAT,
+    },
+    LogDesc {
+        group: "acc",
+        name: "y",
+        ltype: LOG_FLOAT,
+    },
+    LogDesc {
+        group: "acc",
+        name: "z",
+        ltype: LOG_FLOAT,
+    },
+    LogDesc {
+        group: "gyro",
+        name: "x",
+        ltype: LOG_FLOAT,
+    },
+    LogDesc {
+        group: "gyro",
+        name: "y",
+        ltype: LOG_FLOAT,
+    },
+    LogDesc {
+        group: "gyro",
+        name: "z",
+        ltype: LOG_FLOAT,
+    },
+    LogDesc {
+        group: "imu",
+        name: "temp",
+        ltype: LOG_FLOAT,
+    },
+    LogDesc {
+        group: "pm",
+        name: "vbat",
+        ltype: LOG_FLOAT,
+    },
+    LogDesc {
+        group: "pm",
+        name: "state",
+        ltype: LOG_INT8,
+    },
+    LogDesc {
+        group: "motor",
+        name: "m1",
+        ltype: LOG_UINT32,
+    },
+    LogDesc {
+        group: "motor",
+        name: "m2",
+        ltype: LOG_UINT32,
+    },
+    LogDesc {
+        group: "motor",
+        name: "m3",
+        ltype: LOG_UINT32,
+    },
+    LogDesc {
+        group: "motor",
+        name: "m4",
+        ltype: LOG_UINT32,
+    },
+    LogDesc {
+        group: "sys",
+        name: "armed",
+        ltype: LOG_UINT8,
+    },
 ];
 
 pub fn param_toc_crc() -> u32 {
@@ -650,9 +821,15 @@ impl LogValue {
     pub fn append_as(self, log_type: u8, pkt: &mut CrtpPacket) -> bool {
         match log_type & 0x0F {
             LOG_UINT8 => pkt.push_u8(self.as_u32().min(u32::from(u8::MAX)) as u8),
-            LOG_INT8 => pkt.push_u8((self.as_i32().clamp(i32::from(i8::MIN), i32::from(i8::MAX)) as i8) as u8),
+            LOG_INT8 => pkt
+                .push_u8((self.as_i32().clamp(i32::from(i8::MIN), i32::from(i8::MAX)) as i8) as u8),
             LOG_UINT16 => pkt.push(&(self.as_u32().min(u32::from(u16::MAX)) as u16).to_le_bytes()),
-            LOG_INT16 => pkt.push(&(self.as_i32().clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16).to_le_bytes()),
+            LOG_INT16 => pkt.push(
+                &(self
+                    .as_i32()
+                    .clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16)
+                    .to_le_bytes(),
+            ),
             LOG_UINT32 => pkt.push(&self.as_u32().to_le_bytes()),
             LOG_INT32 => pkt.push(&self.as_i32().to_le_bytes()),
             LOG_FLOAT => pkt.push(&self.as_f32().to_le_bytes()),
@@ -802,7 +979,12 @@ impl LogEngine {
     }
 
     /// Build one log data packet for `block_id`.
-    pub fn build_block_packet<F>(&self, block_id: u8, now_ms: u64, mut read_var: F) -> Option<CrtpPacket>
+    pub fn build_block_packet<F>(
+        &self,
+        block_id: u8,
+        now_ms: u64,
+        mut read_var: F,
+    ) -> Option<CrtpPacket>
     where
         F: FnMut(u16) -> Option<LogValue>,
     {
@@ -1220,7 +1402,10 @@ mod tests {
         );
         guard.on_arm_completed(1000, 0.0);
 
-        assert_eq!(guard.check_watchdog(1499, false, true), WatchdogAction::None);
+        assert_eq!(
+            guard.check_watchdog(1499, false, true),
+            WatchdogAction::None
+        );
         assert_eq!(
             guard.check_watchdog(1500, false, true),
             WatchdogAction::Disarm(LinkLossCause::Timeout)

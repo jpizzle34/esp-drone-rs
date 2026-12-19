@@ -158,6 +158,13 @@ export function encodeParamWriteFloatV2(id: number, value: number): Buffer {
   return encodeCrtpUdp(PORT_PARAM, PARAM_CH_WRITE, buf);
 }
 
+export function encodeParamWriteU8V2(id: number, value: number): Buffer {
+  const buf = Buffer.allocUnsafe(3);
+  buf.writeUInt16LE(id, 0);
+  buf[2] = value & 0xff;
+  return encodeCrtpUdp(PORT_PARAM, PARAM_CH_WRITE, buf);
+}
+
 export function decodeParamInfoV2(data: Uint8Array): { count: number; crc: number } | null {
   if (data.length < 7 || data[0] !== TOC_CMD_GET_INFO_V2) return null;
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);

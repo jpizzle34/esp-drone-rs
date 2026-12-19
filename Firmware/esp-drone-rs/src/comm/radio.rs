@@ -14,9 +14,7 @@ use esp_idf_svc::nvs::EspDefaultNvsPartition;
 use crate::board::{ActiveBoard, BoardProfile};
 use crate::drivers::power::{BatteryService, PackState};
 use crate::flight::{AttitudeService, PidAxis, PidTerm, MAX_TILT_DEG};
-use crate::safety::{
-    log_here, pin_next_thread, DisarmReason, MotorGate, RadioHold, RADIO_CORE,
-};
+use crate::safety::{log_here, pin_next_thread, DisarmReason, MotorGate, RadioHold, RADIO_CORE};
 use crate::sensors::ImuService;
 
 use super::crtp::{
@@ -384,15 +382,7 @@ fn handle_rpyt_commander(
                 }
                 if gate.is_armed() {
                     if let Some(pending) = pending_arm.take() {
-                        finish_radio_arm(
-                            pending,
-                            boot,
-                            gate,
-                            imu,
-                            attitude,
-                            radio_hold,
-                            guard,
-                        );
+                        finish_radio_arm(pending, boot, gate, imu, attitude, radio_hold, guard);
                     }
                 }
             } else if gate.is_armed() {
@@ -497,6 +487,7 @@ fn read_param_bytes(id: u16, attitude: &AttitudeService, params: &RadioParams) -
         18 => Some(vec![params.stab_mode_roll]),
         19 => Some(vec![params.stab_mode_pitch]),
         20 => Some(vec![params.stab_mode_yaw]),
+        21 | 22 | 23 => Some(vec![0]),
         _ => None,
     }
 }
@@ -532,6 +523,30 @@ fn write_param_bytes(
             let v = *bytes.first().ok_or(ERR_EINVAL)?;
             params.stab_mode_yaw = v;
             Ok(vec![v])
+        }
+        21 => {
+            let v = *bytes.first().ok_or(ERR_EINVAL)?;
+            if v != 1 {
+                return Err(ERR_EINVAL);
+            }
+            attitude.save_pid().map_err(|_| ERR_EINVAL)?;
+            Ok(vec![0])
+        }
+        22 => {
+            let v = *bytes.first().ok_or(ERR_EINVAL)?;
+            if v != 1 {
+                return Err(ERR_EINVAL);
+            }
+            attitude.reset_pid().map_err(|_| ERR_EINVAL)?;
+            Ok(vec![0])
+        }
+        23 => {
+            let v = *bytes.first().ok_or(ERR_EINVAL)?;
+            if v != 1 {
+                return Err(ERR_EINVAL);
+            }
+            attitude.factory_pid().map_err(|_| ERR_EINVAL)?;
+            Ok(vec![0])
         }
         _ => Err(ERR_ENOENT),
     }

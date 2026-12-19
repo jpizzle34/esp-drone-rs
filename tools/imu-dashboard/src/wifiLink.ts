@@ -43,6 +43,7 @@ import {
   encodeParamGetItemV2,
   encodeParamReadV2,
   encodeParamWriteFloatV2,
+  encodeParamWriteU8V2,
   encodeRpyt,
   encodeStopSetpoint,
   type CrtpPacket,
@@ -267,9 +268,20 @@ export class WifiCrtpLink {
     }
 
     if (cmd === "pid defaults") {
-      for (const loop of PID_LOOPS) {
-        await this.writePidLoop(loop, PID_DEFAULTS[loop]);
-      }
+      await this.writePidStore("pid_store.restore");
+      await this.readAllPidParams();
+      return;
+    }
+
+    if (cmd === "pid save") {
+      await this.writePidStore("pid_store.save");
+      await this.readAllPidParams();
+      this.cb.onLog("OK pid saved");
+      return;
+    }
+
+    if (cmd === "pid factory") {
+      await this.writePidStore("pid_store.factory");
       await this.readAllPidParams();
       return;
     }
@@ -556,6 +568,23 @@ export class WifiCrtpLink {
         `OK pid ${loop} ${formatGain(terms.kp)} ${formatGain(terms.ki)} ${formatGain(terms.kd)}`,
       );
     }
+  }
+
+  private async writePidStore(name: string): Promise<void> {
+    const item = this.paramByName.get(name);
+    if (!item) {
+      throw new Error(`missing param ${name} — flash firmware that can save PID defaults`);
+    }
+    await this.request(
+      encodeParamWriteU8V2(item.id, 1),
+      (p) =>
+        p.port === PORT_PARAM &&
+        p.channel === PARAM_CH_WRITE &&
+        p.data.length >= 3 &&
+        (p.data[0] | (p.data[1] << 8)) === item.id &&
+        p.data[2] === 0,
+      600,
+    );
   }
 
   private async writePidLoop(loop: PidLoop, terms: PidTerms): Promise<void> {

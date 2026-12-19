@@ -55,7 +55,7 @@ fn main() -> anyhow::Result<()> {
     let gate = MotorGate::new(motors);
     let radio_hold = RadioHold::new();
     let imu = sensors::init(imu_pins, i2c0)?;
-    let attitude = flight::AttitudeService::new(imu.is_some());
+    let attitude = flight::AttitudeService::new(imu.is_some(), nvs.clone());
     let (battery, _battery_task) = drivers::power::spawn(battery_pin, adc1, gate.clone(), {
         let attitude = attitude.clone();
         move || {

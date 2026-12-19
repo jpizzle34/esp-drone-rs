@@ -116,6 +116,7 @@ const btnAttThrust = document.querySelector("#btnAttThrust") as HTMLButtonElemen
 const btnAttAngles = document.querySelector("#btnAttAngles") as HTMLButtonElement;
 const btnPidRead = document.querySelector("#btnPidRead") as HTMLButtonElement;
 const btnPidApply = document.querySelector("#btnPidApply") as HTMLButtonElement;
+const btnPidSave = document.querySelector("#btnPidSave") as HTMLButtonElement;
 const btnPidDefaults = document.querySelector("#btnPidDefaults") as HTMLButtonElement;
 const pidState = document.querySelector("#pidState") as HTMLElement;
 
@@ -515,6 +516,7 @@ function applyBench(msg: BenchMsg) {
   const pidLocked = msg.joystick;
   btnPidRead.disabled = pidLocked;
   btnPidApply.disabled = pidLocked;
+  btnPidSave.disabled = pidLocked;
   btnPidDefaults.disabled = pidLocked;
   for (const loop of PID_LOOPS) {
     for (const input of Object.values(pidFields[loop])) {
@@ -641,6 +643,16 @@ btnClearLog.addEventListener("click", () => {
 
 btnPidRead.addEventListener("click", () => sendCommand("pid"));
 btnPidDefaults.addEventListener("click", () => sendCommand("pid defaults"));
+btnPidSave.addEventListener("click", () => {
+  for (const loop of PID_LOOPS) {
+    const terms = readPid(loop);
+    if (!terms || !seenBoard || !sameTerms(terms, boardGains[loop])) {
+      eventLog.textContent = "Apply the PID gains first, then save default";
+      return;
+    }
+  }
+  sendCommand("pid save");
+});
 btnPidApply.addEventListener("click", () => {
   const commands: string[] = [];
   for (const loop of PID_LOOPS) {

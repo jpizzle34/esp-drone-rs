@@ -65,7 +65,9 @@ The IMU samples at **250 Hz** in the background (Mahony roll/pitch/yaw). Positiv
 | `att pitch <deg>` | Pitch setpoint, **-30..+30** (nose up is +) |
 | `att yaw <deg>` | Yaw setpoint in degrees |
 | `pid` | Angle and rate PID gains (kp ki kd) |
-| `pid defaults` | Restore the ESP32 Crazyflie defaults |
+| `pid defaults` | Restore the saved boot defaults (Crazyflie factory gains until the first `pid save`) |
+| `pid save` | Overwrite the boot defaults with the currently applied gains |
+| `pid factory` | Restore Crazyflie factory gains in RAM only — `pid save` after that to keep them |
 | `pid <loop> <kp> <ki> <kd>` | Set one loop: `roll`, `pitch`, `yaw`, `roll-rate`, `pitch-rate`, `yaw-rate` |
 
 IMU lines use plain `println!` (no log prefix) while streaming so the monitor stays readable.
@@ -109,7 +111,7 @@ The firmware starts a WiFi SoftAP on Core 0 (`ESP-DRONE_<MAC>`, password `123456
   - **Dashboard (`--link wifi`):** Click the **Disarm** (or **Stop**) button — stops RPYT streaming and sends the standard CRTP Generic Commander Stop packet (`port 7, ch 0, [0x00]`), which immediately disarms, cuts motors, and re-locks thrust. `metaNotifySetpointsStop(0)` (`port 7, ch 1, [0x00, 0, 0, 0, 0]`) also disarms immediately.
   - **Serial REPL:** `disarm` or `stop` always works and re-locks radio thrust so the next non-zero radio packet cannot bypass the disarm.
   - **Stock ESP-Drone phone app:** The stock app UI has no dedicated disarm button — lowering throttle to 0 stops the motors and leaves the craft ready; disconnecting from WiFi or closing the app trips the **500 ms watchdog** disarm automatically.
-- **Telemetry & PID params:** Exposes CRTP protocol v4 (Port 13), link echo/source (Port 15), empty mem TOC (Port 4), Param TOC V2 (Port 2: `pid_attitude.*`, `pid_rate.*`, `flightmode.stabModeRoll/Pitch/Yaw`), and Log TOC V2 (Port 5: `stabilizer.roll/pitch/yaw/thrust`, `acc.x/y/z`, `gyro.x/y/z`, `imu.temp`, `pm.vbat`, `pm.state`, `motor.m1..m4`, `sys.armed`).
+- **Telemetry & PID params:** Exposes CRTP protocol v4 (Port 13), link echo/source (Port 15), empty mem TOC (Port 4), Param TOC V2 (Port 2: `pid_attitude.*`, `pid_rate.*`, `flightmode.stabModeRoll/Pitch/Yaw`, `pid_store.save/restore/factory`), and Log TOC V2 (Port 5: `stabilizer.roll/pitch/yaw/thrust`, `acc.x/y/z`, `gyro.x/y/z`, `imu.temp`, `pm.vbat`, `pm.state`, `motor.m1..m4`, `sys.armed`).
 
 ## Attitude mode (`att on`)
 
@@ -132,7 +134,7 @@ att thr 20% sp=+0.0/+0.0/+12.3 meas=+1.2/-0.4/+12.1 | M1=22 M2=22 M3=18 M4=18
 
 ## PID gains (`pid`)
 
-The attitude cascade is an angle loop into a rate loop, for roll, pitch, and yaw. Gains start at the ESP32 Crazyflie defaults and can be changed while disarmed or while attitude mode is running. The stabilizer copies them on its next tick. Changing a loop clears that loop's integrator so a new Ki does not dump the old accumulated error. Integrator limits stay at the firmware defaults. Each gain must be **0–5000**.
+The attitude cascade is an angle loop into a rate loop, for roll, pitch, and yaw. Boot gains are the last `pid save` set, or the ESP32 Crazyflie factory numbers if nothing has been saved. `pid <loop> …` and the dashboard **apply** button change the live gains only. `pid save` (dashboard **save default**) writes the applied set to NVS so the next boot uses it. Gains can be changed while disarmed or while attitude mode is running. The stabilizer copies them on its next tick. Changing a loop clears that loop's integrator so a new Ki does not dump the old accumulated error. Integrator limits stay at the firmware defaults. Each gain must be **0–5000**.
 
 ```text
 > pid
@@ -144,10 +146,14 @@ OK pid pitch-rate 250 500 2.5
 OK pid yaw-rate 120 16.7 0
 > pid roll 6 2.9 0
 OK pid roll 6 2.9 0
+> pid save
+OK pid roll 6 2.9 0
+…
+OK pid saved
 > pid defaults
 ```
 
-`pid defaults` prints the six default lines again. The IMU dashboard has the same controls.
+`pid defaults` restores the saved boot set and prints the six lines again. `pid factory` puts the Crazyflie numbers back in RAM without touching flash. The IMU dashboard has **apply** (runtime only), **save default**, and **defaults**. A normal firmware flash keeps NVS; a chip erase returns boot gains to the Crazyflie factory set.
 
 **Echo:** command mode echoes typed characters over serial (helps Wokwi). Joystick mode does not. If letters appear **twice** on a USB serial monitor, disable local echo in that app.
 

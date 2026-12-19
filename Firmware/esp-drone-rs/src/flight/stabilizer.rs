@@ -22,9 +22,11 @@ use super::attitude::{
 };
 use super::mixer::mix_x;
 use super::pid::PidGains;
+use super::pid_store::PidStore;
 use crate::estimation::AttitudeDeg;
 use crate::safety::{log_here, pin_next_thread, DisarmReason, MotorGate, FLIGHT_CORE};
 use crate::sensors::ImuService;
+use esp_idf_svc::nvs::EspDefaultNvsPartition;
 
 /// Control rate. Matches [`crate::sensors::imu::SAMPLE_HZ`].
 pub const CONTROL_HZ: u32 = 250;
@@ -86,17 +88,22 @@ pub struct AttitudeService {
     report: Arc<Mutex<Report>>,
     gains: Arc<Mutex<CascadeGains>>,
     gains_gen: Arc<AtomicU32>,
+    boot_defaults: Arc<Mutex<CascadeGains>>,
+    store: Option<Arc<Mutex<PidStore>>>,
 }
 
 impl AttitudeService {
-    pub fn new(imu_ready: bool) -> Self {
+    pub fn new(imu_ready: bool, nvs: EspDefaultNvsPartition) -> Self {
+        let (gains, store) = load_boot_gains(nvs);
         Self {
             imu_ready,
             enabled: Arc::new(AtomicBool::new(false)),
             target: Arc::new(Mutex::new(Target::default())),
             report: Arc::new(Mutex::new(Report::default())),
-            gains: Arc::new(Mutex::new(CascadeGains::defaults())),
+            gains: Arc::new(Mutex::new(gains)),
             gains_gen: Arc::new(AtomicU32::new(0)),
+            boot_defaults: Arc::new(Mutex::new(gains)),
+            store,
         }
     }
 
@@ -114,17 +121,26 @@ impl AttitudeService {
         Ok(format_pid_report(&gains))
     }
 
-    /// Restore the ESP32 Crazyflie defaults and report them.
+    /// Restore the boot defaults (saved NVS set, or Crazyflie factory) and report them.
     pub fn reset_pid(&self) -> Result<String, String> {
-        let defaults = CascadeGains::defaults();
-        {
-            let mut gains = self.lock_gains()?;
-            if *gains != defaults {
-                *gains = defaults;
-                self.gains_gen.fetch_add(1, Ordering::Release);
-            }
-        }
+        let defaults = *self.lock_boot_defaults()?;
+        self.replace_gains(defaults)?;
         self.pid_report()
+    }
+
+    /// Restore the ESP32 Crazyflie factory gains in RAM. Does not change NVS.
+    pub fn factory_pid(&self) -> Result<String, String> {
+        self.replace_gains(CascadeGains::defaults())?;
+        self.pid_report()
+    }
+
+    /// Overwrite the boot default with the currently applied gains.
+    pub fn save_pid(&self) -> Result<String, String> {
+        let snapshot = *self.lock_gains()?;
+        self.persist_gains(&snapshot)?;
+        *self.lock_boot_defaults()? = snapshot;
+        let report = self.pid_report()?;
+        Ok(format!("{report}\nOK pid saved"))
     }
 
     /// Store one loop. Gains are rounded to 0.0001. A real change bumps the generation.
@@ -178,6 +194,28 @@ impl AttitudeService {
             self.gains_gen.fetch_add(1, Ordering::Release);
         }
         Ok(rounded)
+    }
+
+    fn replace_gains(&self, next: CascadeGains) -> Result<(), String> {
+        let mut gains = self.lock_gains()?;
+        if *gains != next {
+            *gains = next;
+            self.gains_gen.fetch_add(1, Ordering::Release);
+        }
+        Ok(())
+    }
+
+    /// Write `gains` to NVS as the boot default.
+    fn persist_gains(&self, gains: &CascadeGains) -> Result<(), String> {
+        let Some(store) = self.store.as_ref() else {
+            return Err("PID NVS unavailable".to_string());
+        };
+        let mut store = store
+            .lock()
+            .map_err(|_| "PID NVS lock poisoned".to_string())?;
+        store
+            .save(gains)
+            .map_err(|err| format!("PID NVS save failed: {err:#}"))
     }
 
     pub fn imu_ready(&self) -> bool {
@@ -392,6 +430,12 @@ impl AttitudeService {
             .map_err(|_| "attitude mutex poisoned".to_string())
     }
 
+    fn lock_boot_defaults(&self) -> Result<std::sync::MutexGuard<'_, CascadeGains>, String> {
+        self.boot_defaults
+            .lock()
+            .map_err(|_| "attitude mutex poisoned".to_string())
+    }
+
     fn publish(&self, duties: [u32; 4], measured: AttitudeDeg) {
         if let Ok(mut report) = self.report.lock() {
             report.duties = duties;
@@ -538,6 +582,31 @@ fn sync_gains(service: &AttitudeService, controller: &mut AttitudeController, ap
     }
     controller.set_cascade(gains);
     generation
+}
+
+fn load_boot_gains(nvs: EspDefaultNvsPartition) -> (CascadeGains, Option<Arc<Mutex<PidStore>>>) {
+    let mut store = match PidStore::open(nvs) {
+        Ok(store) => store,
+        Err(err) => {
+            log::warn!("PID NVS unavailable ({err:#}) — gains stay in RAM");
+            return (CascadeGains::defaults(), None);
+        }
+    };
+    let gains = match store.load() {
+        Ok(Some(saved)) => {
+            log::info!("PID boot defaults restored from NVS");
+            saved
+        }
+        Ok(None) => {
+            log::info!("PID boot defaults at Crazyflie factory gains");
+            CascadeGains::defaults()
+        }
+        Err(err) => {
+            log::warn!("PID NVS read failed ({err:#}) — using Crazyflie factory gains");
+            CascadeGains::defaults()
+        }
+    };
+    (gains, Some(Arc::new(Mutex::new(store))))
 }
 
 fn gain_in_range(value: f32) -> bool {

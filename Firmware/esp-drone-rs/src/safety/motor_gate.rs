@@ -50,7 +50,10 @@ impl MotorGate {
 
     /// Last async radio-arm failure, if any. Clears the stored error.
     pub fn take_arm_error(&self) -> Option<String> {
-        self.chirp_error.lock().ok().and_then(|mut slot| slot.take())
+        self.chirp_error
+            .lock()
+            .ok()
+            .and_then(|mut slot| slot.take())
     }
 
     /// Arm after a short per-motor chirp (M1 → M4) to confirm wiring.
@@ -74,10 +77,7 @@ impl MotorGate {
 
     /// Start the arm chirp on a Core 0 side thread so CRTP can keep running.
     /// No-op if already armed or a chirp is already running.
-    pub fn begin_arm(
-        self: &Arc<Self>,
-        motor_table: &'static [MotorMeta],
-    ) -> Result<(), String> {
+    pub fn begin_arm(self: &Arc<Self>, motor_table: &'static [MotorMeta]) -> Result<(), String> {
         if self.is_armed() || self.is_arming() {
             return Ok(());
         }

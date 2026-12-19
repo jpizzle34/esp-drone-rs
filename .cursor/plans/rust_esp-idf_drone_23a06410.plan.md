@@ -53,6 +53,9 @@ todos:
     - id: dash-log-export
       content: "Completed: IMU dashboard persists the live session on the host and exports CSV (time series) plus JSONL (full event log) for tuning debug."
       status: completed
+    - id: pid-nvs-persist
+      content: "Completed: apply stays runtime-only. pid save / dashboard save default overwrites NVS boot defaults with the currently applied PID set. Boot restores that set. pid defaults restores the saved boot set. Hardware flash and reboot check still needed."
+      status: completed
     - id: p3-usb-failsafe
       content: "Completed: SuperMini USB unplug cuts motors after the host has been seen (~500 ms latch, ~250 ms drop). Replug stays disarmed. Wokwi without SOF stays idle. Elegoo UART cannot see host SOF. Bench unplug retest still needed."
       status: completed
@@ -117,6 +120,7 @@ This file is the only task and decision log. Cursor rule `.cursor/rules/update-p
 
 Newest first. One or two lines. Date is when the decision was recorded.
 
+- 2026-12-19: PID apply stays runtime-only. `pid save` and the dashboard **save default** button overwrite NVS boot defaults with the currently applied gains. `pid defaults` restores that saved set. Crazyflie factory numbers remain available with `pid factory` and are the boot set until the first save.
 - 2026-12-19: IMU dashboard will persist the live session on the host and export CSV (time series) plus JSONL (full event log) so a tune can be reviewed offline. Recording includes IMU samples, motor duties, commands, PID lines, and serial/WiFi text — not only the 200-line on-screen log.
 - 2026-12-19: PID estimate only, no flash. 90 g AUW on 8520 / 75 mm likely hovers near 55–75% `att thrust`. Conservative first-tether set: angle roll/pitch `5.0 2.0 0`, rate roll/pitch `180 300 2.0`, yaw-rate `100 16.7 0`. Boot gains stay Crazyflie ESP32 defaults until a tethered hover. Bench 2–13% holds are below hover and 0-clamp, so they do not finalize gains.
 - 2026-12-19: User confirmed all four motors can spin. Mixer review: `mix_x` signs and SuperMini pins M1 IO5 FR, M2 IO8 BR, M3 IO9 BL, M4 IO4 FL match the log (nose-down raises front, nose-up raises rear, left-down raises left). Remaining instability is PID overshoot at Crazyflie ESP32 defaults, not mix mapping. No gain change and no flash this turn. Tune path: props-off mixer check, then rate, then angle, then tethered hover.
@@ -414,7 +418,7 @@ Hold roughly level in angle mode, manual thrust for altitude, disarm still insta
 **Scope:**
 
 - WiFi AP: `ESP-DRONE` / `12345678`, UDP port **2390** (from `[wifi_esp32.c](Firmware/esp-drone/components/drivers/general/wifi/wifi_esp32.c)`) — landed as `ESP-DRONE_<MAC>` / `12345678`, IP `192.168.43.42`, UDP 2390 in / 2399 out
-- CRTP framing + RPYT commander (`[crtp.c](Firmware/esp-drone/components/core/crazyflie/modules/src/crtp.c)`, `[crtp_commander_rpyt.c](Firmware/esp-drone/components/core/crazyflie/modules/src/crtp_commander_rpyt.c)`) — plus Port 15 link, Port 13 protocol v4, Port 4 empty mem TOC, Port 2 param TOC V2 (PID + flightmode), Port 5 log TOC V2 + dynamic blocks, Port 7 Generic Commander Stop explicit disarm
+- CRTP framing + RPYT commander (`[crtp.c](Firmware/esp-drone/components/core/crazyflie/modules/src/crtp.c)`, `[crtp_commander_rpyt.c](Firmware/esp-drone/components/core/crazyflie/modules/src/crtp_commander_rpyt.c)`) — plus Port 15 link, Port 13 protocol v4, Port 4 empty mem TOC, Port 2 param TOC V2 (PID + flightmode + pid_store save/restore/factory), Port 5 log TOC V2 + dynamic blocks, Port 7 Generic Commander Stop explicit disarm
 - WiFi on core 0, setpoints into the stabilizer. Stabilizer and IMU are now pinned to Core 1 (`FLIGHT_CORE`); WiFi/CRTP, serial, USB failsafe, and battery are pinned to Core 0 (`RADIO_CORE`). Radio arm chirp runs on a side thread so the CRTP task is not blocked for ~1 s.
 - Link-loss timeout disarms — 500 ms commander watchdog + immediate WiFi station disconnect / UDP peer loss disarm (`DisarmReason::LinkLost`), `RadioHold` coordinates with USB failsafe
 - Dashboard `--link wifi` (`tools/imu-dashboard`) shares the same UI for live telemetry, PID tuning over CRTP param, commander control, and a prominent explicit Disarm button
@@ -471,6 +475,12 @@ Show pack voltage on the IMU dashboard (`[tools/imu-dashboard](tools/imu-dashboa
 **Status:** completed (2026-12-19).
 
 The IMU dashboard records the full host session from startup: IMU samples, battery, motor/bench state, dashboard commands, and every serial/WiFi line. Files land in `tools/imu-dashboard/logs/session-YYYYMMDD-HHMMSS.jsonl`. The Logs panel exports CSV (time series with last-known motors, thrust/setpoints, battery, and PID) or JSONL (full event record). The on-screen serial pane still keeps only the last 200 non-telemetry lines.
+
+### PID save default
+
+**Status:** completed (2026-12-19). Firmware and dashboard code are in the tree. Flash the new image, apply a set, save default, reboot, and confirm `pid` still shows the saved gains.
+
+Dashboard **apply** still writes live gains only. **save default** (`pid save`) stores the currently applied set in NVS and that set becomes the boot default. **defaults** restores the saved boot set. `pid factory` puts Crazyflie numbers back in RAM without writing flash.
 
 ---
 
