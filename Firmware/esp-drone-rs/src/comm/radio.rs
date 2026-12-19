@@ -95,6 +95,8 @@ fn run(
         guard.timeout_ms()
     );
 
+    let mut pending_arm: Option<PendingRadioArm> = None;
+
     loop {
         if let Some(pkt) = link.recv_crtp() {
             let now_ms = boot.elapsed().as_millis() as u64;
@@ -111,14 +113,43 @@ fn run(
                 &mut guard,
                 &mut logs,
                 &mut params,
+                &mut pending_arm,
             );
         }
 
         let now_ms = boot.elapsed().as_millis() as u64;
 
+        if let Some(err) = gate.take_arm_error() {
+            pending_arm = None;
+            if err != "arm cancelled" {
+                log::error!("radio arm failed: {err}");
+                guard.on_explicit_stop();
+                radio_hold.set_active(false);
+            }
+        } else if let Some(pending) = pending_arm {
+            if gate.is_armed() {
+                pending_arm = None;
+                finish_radio_arm(
+                    pending,
+                    &boot,
+                    &gate,
+                    imu.as_ref(),
+                    &attitude,
+                    &radio_hold,
+                    &mut guard,
+                );
+            } else if !gate.is_arming() {
+                pending_arm = None;
+                log::error!("radio arm chirp ended without arming");
+                guard.on_explicit_stop();
+                radio_hold.set_active(false);
+            }
+        }
+
         // If serial, battery, or stabilizer disarmed externally, clear radio
         // armed state and re-lock thrust so the next RPYT cannot bypass disarm.
         if guard.is_radio_armed() && !gate.is_armed() {
+            pending_arm = None;
             guard.on_external_disarm();
             log::info!("radio commander noted external disarm — thrust re-locked");
         }
@@ -134,10 +165,13 @@ fn run(
         match guard.check_watchdog(now_ms, all_stations_gone, link.has_peer()) {
             WatchdogAction::None => {}
             WatchdogAction::SessionIdle => {
+                pending_arm = None;
+                gate.cancel_arm();
                 radio_hold.set_active(false);
                 log::info!("radio commander session idle — USB failsafe re-enabled");
             }
             WatchdogAction::Disarm(cause) => {
+                pending_arm = None;
                 disarm_radio(&gate, &attitude, &radio_hold, cause);
             }
         }
@@ -154,6 +188,14 @@ fn run(
     }
 }
 
+#[derive(Clone, Copy)]
+struct PendingRadioArm {
+    roll_deg: f32,
+    pitch_deg: f32,
+    yaw_deg: f32,
+    thrust_pct: u32,
+}
+
 #[allow(clippy::too_many_arguments)]
 fn dispatch_packet(
     pkt: &CrtpPacket,
@@ -168,6 +210,7 @@ fn dispatch_packet(
     guard: &mut CommanderGuard,
     logs: &mut LogEngine,
     params: &mut RadioParams,
+    pending_arm: &mut Option<PendingRadioArm>,
 ) {
     match pkt.port() {
         PORT_LINK => {
@@ -220,12 +263,14 @@ fn dispatch_packet(
                 battery,
                 radio_hold,
                 guard,
+                pending_arm,
             );
         }
         PORT_SETPOINT_GENERIC => {
             if let Some(action) = decode_generic_commander(pkt.channel(), pkt.payload()) {
                 match action {
                     GenericCommanderAction::Stop => {
+                        *pending_arm = None;
                         guard.on_explicit_stop();
                         radio_hold.set_active(false);
                         let was_on = attitude.is_enabled();
@@ -260,6 +305,7 @@ fn handle_rpyt_commander(
     battery: &BatteryService,
     radio_hold: &RadioHold,
     guard: &mut CommanderGuard,
+    pending_arm: &mut Option<PendingRadioArm>,
 ) {
     let Some(sp) = decode_rpyt(payload) else {
         return;
@@ -279,6 +325,12 @@ fn handle_rpyt_commander(
             yaw_deg,
         } => {
             radio_hold.set_active(guard.is_session_live());
+            if pending_arm.is_some() {
+                // Thrust dropped during the chirp — stay disarmed until the
+                // next non-zero packet, and do not finish a stale arm.
+                *pending_arm = None;
+                gate.cancel_arm();
+            }
             if radio_armed && gate.is_armed() {
                 if attitude.is_enabled() {
                     let _ = attitude.set_radio_target(0.0, 0.0, yaw_deg, 0);
@@ -298,41 +350,51 @@ fn handle_rpyt_commander(
             if need_arm {
                 if let Err(reason) = battery.blocks_arm() {
                     log::warn!("radio arm refused: {reason}");
+                    *pending_arm = None;
+                    gate.cancel_arm();
                     guard.on_explicit_stop();
                     radio_hold.set_active(false);
                     return;
                 }
                 if !attitude.imu_ready() {
                     log::warn!("radio arm refused: IMU not available");
+                    *pending_arm = None;
+                    gate.cancel_arm();
                     guard.on_explicit_stop();
                     radio_hold.set_active(false);
                     return;
                 }
+                *pending_arm = Some(PendingRadioArm {
+                    roll_deg,
+                    pitch_deg,
+                    yaw_deg,
+                    thrust_pct,
+                });
                 if !gate.is_armed() {
-                    log::info!("radio commander arming (M1–M4 chirp)");
-                    if let Err(err) = gate.arm(ActiveBoard::motor_table()) {
+                    if !gate.is_arming() {
+                        log::info!("radio commander arming (M1–M4 chirp)");
+                    }
+                    if let Err(err) = gate.begin_arm(ActiveBoard::motor_table()) {
                         log::error!("radio arm failed: {err}");
+                        *pending_arm = None;
                         guard.on_explicit_stop();
                         radio_hold.set_active(false);
                         return;
                     }
-                    println!("OK armed — radio commander");
                 }
-                let post_yaw = imu
-                    .and_then(|s| s.latest())
-                    .map(|s| s.attitude.yaw)
-                    .filter(|y| y.is_finite())
-                    .unwrap_or(current_yaw);
-                if let Err(err) = attitude.ensure_on(post_yaw) {
-                    log::error!("radio attitude enable failed: {err}");
-                    let _ = gate.disarm(DisarmReason::AttitudeFault);
-                    guard.on_explicit_stop();
-                    radio_hold.set_active(false);
-                    return;
+                if gate.is_armed() {
+                    if let Some(pending) = pending_arm.take() {
+                        finish_radio_arm(
+                            pending,
+                            boot,
+                            gate,
+                            imu,
+                            attitude,
+                            radio_hold,
+                            guard,
+                        );
+                    }
                 }
-                let after_ms = boot.elapsed().as_millis() as u64;
-                guard.on_arm_completed(after_ms, post_yaw);
-                let _ = attitude.set_radio_target(roll_deg, pitch_deg, post_yaw, thrust_pct);
             } else if gate.is_armed() {
                 if !attitude.is_enabled() {
                     let _ = attitude.ensure_on(yaw_deg);
@@ -341,6 +403,38 @@ fn handle_rpyt_commander(
             }
         }
     }
+}
+
+fn finish_radio_arm(
+    pending: PendingRadioArm,
+    boot: &Instant,
+    gate: &Arc<MotorGate>,
+    imu: Option<&ImuService>,
+    attitude: &AttitudeService,
+    radio_hold: &RadioHold,
+    guard: &mut CommanderGuard,
+) {
+    println!("OK armed — radio commander");
+    let post_yaw = imu
+        .and_then(|s| s.latest())
+        .map(|s| s.attitude.yaw)
+        .filter(|y| y.is_finite())
+        .unwrap_or(pending.yaw_deg);
+    if let Err(err) = attitude.ensure_on(post_yaw) {
+        log::error!("radio attitude enable failed: {err}");
+        let _ = gate.disarm(DisarmReason::AttitudeFault);
+        guard.on_explicit_stop();
+        radio_hold.set_active(false);
+        return;
+    }
+    let after_ms = boot.elapsed().as_millis() as u64;
+    guard.on_arm_completed(after_ms, post_yaw);
+    let _ = attitude.set_radio_target(
+        pending.roll_deg,
+        pending.pitch_deg,
+        post_yaw,
+        pending.thrust_pct,
+    );
 }
 
 fn disarm_radio(

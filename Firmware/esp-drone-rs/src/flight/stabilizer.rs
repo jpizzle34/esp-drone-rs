@@ -35,6 +35,10 @@ pub const MAX_TILT_DEG: f32 = 30.0;
 const PERIOD_MS: u32 = 1000 / CONTROL_HZ;
 const PRINT_EVERY: u32 = CONTROL_HZ / 10;
 const STALE: Duration = Duration::from_millis(100);
+/// After attitude enable, wait this long for a fresh IMU sample before cutting.
+/// Radio arm used to start the stabilizer on a sample that went stale while the
+/// CRTP task was blocked in the ~1 s motor chirp.
+const ENABLE_GRACE: Duration = Duration::from_millis(300);
 
 #[derive(Debug, Clone, Copy)]
 struct Target {
@@ -424,6 +428,8 @@ fn run_loop(gate: Arc<MotorGate>, imu: ImuService, service: AttitudeService) {
     let mut applied_gains = 0u32;
     let mut last = Instant::now();
     let mut tick: u32 = 0;
+    let mut was_enabled = false;
+    let mut enabled_at = Instant::now();
     log::info!("stabilizer ready ({CONTROL_HZ} Hz) — serial: 'att on' when armed");
 
     loop {
@@ -436,15 +442,26 @@ fn run_loop(gate: Arc<MotorGate>, imu: ImuService, service: AttitudeService) {
             if enabled && !armed {
                 service.disable();
             }
+            was_enabled = false;
             controller.reset();
             last = started;
             delay_rest(started);
             continue;
         }
 
+        if !was_enabled {
+            was_enabled = true;
+            enabled_at = started;
+        }
+
         let sample = imu.latest().filter(|sample| sample_ok(sample, started));
         let Some(sample) = sample else {
+            if started.saturating_duration_since(enabled_at) < ENABLE_GRACE {
+                delay_rest(started);
+                continue;
+            }
             fail_closed(&gate, &service, "IMU sample lost");
+            was_enabled = false;
             controller.reset();
             last = started;
             delay_rest(started);
