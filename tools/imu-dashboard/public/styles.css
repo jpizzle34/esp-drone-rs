@@ -346,6 +346,7 @@ h2 {
 }
 
 button,
+.btn,
 .field input {
   background: var(--panel);
   color: var(--ink);
@@ -358,12 +359,14 @@ button,
   line-height: 1;
 }
 
-button {
+button,
+.btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   user-select: none;
+  text-decoration: none;
   transition:
     background 90ms ease,
     border-color 90ms ease,
@@ -384,11 +387,13 @@ button {
   border-radius: 8px;
 }
 
-button:hover:not(:disabled) {
+button:hover:not(:disabled),
+.btn:hover {
   border-color: var(--accent);
 }
 
-button:active:not(:disabled) {
+button:active:not(:disabled),
+.btn:active {
   transform: translateY(1px);
   background: color-mix(in srgb, var(--accent) 28%, var(--panel));
   border-color: var(--accent);

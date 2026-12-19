@@ -18,10 +18,12 @@ import {
   type BatteryReading,
   type BatteryState,
 } from "./parseBattery.ts";
+import { SessionLog } from "./sessionLog.ts";
 import { WifiCrtpLink } from "./wifiLink.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.resolve(__dirname, "../public");
+const DEFAULT_LOG_DIR = path.resolve(__dirname, "../logs");
 const MAX_LOG = 200;
 
 const STICK_KEYS = new Set([
@@ -67,7 +69,16 @@ type OutMessage =
       pulsing: boolean;
       duties: Duties;
     }
-  | { type: "battery"; volts: number | null; state: BatteryState };
+  | { type: "battery"; volts: number | null; state: BatteryState }
+  | {
+      type: "capture";
+      samples: number;
+      lines: number;
+      commands: number;
+      events: number;
+      path: string;
+      startedIso: string;
+    };
 
 class PortError extends Error {}
 
@@ -91,6 +102,7 @@ function parseArgs(argv: string[]) {
     host: "127.0.0.1",
     httpPort: 8765,
     reset: true,
+    logDir: DEFAULT_LOG_DIR,
   };
 
   for (let i = 0; i < argv.length; i++) {
@@ -138,6 +150,10 @@ function parseArgs(argv: string[]) {
         opts.httpPort = Number(next ?? opts.httpPort);
         i++;
         break;
+      case "--log-dir":
+        opts.logDir = next ?? opts.logDir;
+        i++;
+        break;
       case "--no-reset":
         opts.reset = false;
         break;
@@ -153,6 +169,7 @@ function parseArgs(argv: string[]) {
   --hz N             telemetry rate 1-100 (default 25)
   --host ADDR        HTTP bind address (default 127.0.0.1; use 0.0.0.0 for LAN)
   --http-port N      dashboard port (default 8765)
+  --log-dir PATH     session log directory (default tools/imu-dashboard/logs)
   --no-reset         do not toggle RTS/DTR (serial only)`);
         process.exit(0);
     }
@@ -174,6 +191,12 @@ let battery: BatteryReading | null = null;
 let pulseGen = 0;
 let pulseTimer: ReturnType<typeof setTimeout> | null = null;
 let readyWatch: ((text: string) => void) | null = null;
+const session = new SessionLog(opts.logDir, {
+  link: opts.link,
+  port: linkLabel,
+  hz: opts.hz,
+});
+let captureTimer: ReturnType<typeof setInterval> | null = null;
 
 function broadcast(message: OutMessage) {
   const raw = JSON.stringify(message);
@@ -189,13 +212,23 @@ function broadcast(message: OutMessage) {
 }
 
 function sendEvent(ws: WebSocket, message: string) {
+  session.recordEvent(message);
   if (ws.readyState !== ws.OPEN) return;
   ws.send(JSON.stringify({ type: "event", message } satisfies OutMessage));
+}
+
+function captureMessage() {
+  return { type: "capture" as const, ...session.stats() };
+}
+
+function broadcastCapture() {
+  broadcast(captureMessage());
 }
 
 function setStatus(next: string, error = "") {
   status = next;
   lastError = error;
+  session.recordStatus(next, error);
   broadcast({
     type: "status",
     status,
@@ -219,11 +252,13 @@ function broadcastBench() {
 
 function publishBench(next: BenchSnapshot) {
   bench = next;
+  session.recordBench(next);
   broadcastBench();
 }
 
 function publishBattery(reading: BatteryReading) {
   battery = reading;
+  session.recordBattery(reading);
   broadcast({ type: "battery", volts: reading.volts, state: reading.state });
 }
 
@@ -240,6 +275,7 @@ function pushLog(text: string) {
   if (logHistory.length > MAX_LOG) {
     logHistory.shift();
   }
+  session.recordLog(text);
   broadcast({ type: "log", lines: [entry] });
 }
 
@@ -342,7 +378,9 @@ function handleLine(line: string) {
   if (sample) {
     // Samples already have their own message. Logging each one at the stream
     // rate forces a DOM layout next to the airframe canvas and hitches it.
-    broadcast({ type: "sample", sample: { ...sample, t: Date.now() / 1000 } });
+    const stamped = { ...sample, t: Date.now() / 1000 };
+    session.recordSample(stamped, bench, battery);
+    broadcast({ type: "sample", sample: stamped });
     return;
   }
   const reading = parseBatteryLine(line);
@@ -355,6 +393,7 @@ function handleLine(line: string) {
   applySerial(line);
   if (reading) publishBattery(reading);
   if (line.startsWith("IMU fault") || line.startsWith("IMU recovered")) {
+    session.recordEvent(line);
     broadcast({ type: "event", message: line });
   }
 }
@@ -443,8 +482,11 @@ async function openSerial() {
 
   await sleep(300);
   try {
+    session.recordCommand(`imu on ${opts.hz}`);
     await writeLine(`imu on ${opts.hz}`);
+    session.recordCommand("bat on");
     await writeLine("bat on");
+    session.recordCommand("pid");
     await writeLine("pid");
     setStatus("streaming");
   } catch (err) {
@@ -462,9 +504,36 @@ const MIME: Record<string, string> = {
   ".ico": "image/x-icon",
 };
 
+function sendDownload(
+  res: import("node:http").ServerResponse,
+  body: string,
+  filename: string,
+  contentType: string,
+) {
+  res.writeHead(200, {
+    "Content-Type": contentType,
+    "Content-Disposition": `attachment; filename="${filename}"`,
+    "Cache-Control": "no-store",
+  });
+  res.end(body);
+}
+
 const httpServer = createServer(async (req, res) => {
   try {
     const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
+    if (url.pathname === "/export.csv") {
+      sendDownload(res, session.toCsv(), session.fileName("csv"), "text/csv; charset=utf-8");
+      return;
+    }
+    if (url.pathname === "/export.jsonl") {
+      sendDownload(
+        res,
+        session.toJsonl(),
+        session.fileName("jsonl"),
+        "application/x-ndjson; charset=utf-8",
+      );
+      return;
+    }
     let filePath = url.pathname === "/" ? "/index.html" : url.pathname;
     filePath = path.normalize(filePath).replace(/^(\.\.[/\\])+/, "");
     const abs = path.join(PUBLIC, filePath);
@@ -518,6 +587,7 @@ wss.on("connection", (ws) => {
     );
   }
   ws.send(JSON.stringify({ type: "log", lines: history, reset: true } satisfies OutMessage));
+  ws.send(JSON.stringify(captureMessage() satisfies OutMessage));
 
   ws.on("message", (data) => {
     void (async () => {
@@ -529,14 +599,22 @@ wss.on("connection", (ws) => {
         return;
       }
       try {
+        if (msg.type === "clear") {
+          session.clear();
+          broadcastCapture();
+          sendEvent(ws, "session log cleared");
+          return;
+        }
         if (msg.type === "stick") {
           if (opts.link === "wifi") {
             throw new Error("joystick mode is serial-only");
           }
+          session.recordStick(msg.key ?? "");
           await sendStick(msg.key ?? "");
           return;
         }
         if (msg.type === "command" && msg.cmd) {
+          session.recordCommand(msg.cmd);
           if (opts.link === "wifi") {
             if (!wifiLink) throw new Error("WiFi link not started");
             await wifiLink.handleCommand(msg.cmd);
@@ -561,6 +639,10 @@ wss.on("connection", (ws) => {
 
 async function shutdown() {
   clearPulseTimer();
+  if (captureTimer !== null) {
+    clearInterval(captureTimer);
+    captureTimer = null;
+  }
   try {
     if (wifiLink) {
       await wifiLink.close();
@@ -579,6 +661,7 @@ async function shutdown() {
   } catch {
     // ignore
   }
+  await session.close();
   process.exit(0);
 }
 
@@ -587,6 +670,8 @@ process.on("SIGTERM", () => void shutdown());
 
 httpServer.listen(opts.httpPort, opts.host, () => {
   console.log(`IMU dashboard → http://${opts.host}:${opts.httpPort}`);
+  console.log(`Session log → ${session.stats().path}`);
+  captureTimer = setInterval(broadcastCapture, 1000);
   if (opts.link === "wifi") {
     console.log(
       `WiFi CRTP ${opts.droneIp}:${opts.dronePort} (local :${opts.localPort}), stream ${opts.hz} Hz`,
@@ -600,11 +685,17 @@ httpServer.listen(opts.httpPort, opts.host, () => {
       },
       {
         onStatus: (next, err) => setStatus(next, err ?? ""),
-        onSample: (sample) => broadcast({ type: "sample", sample }),
+        onSample: (sample) => {
+          session.recordSample(sample, bench, battery);
+          broadcast({ type: "sample", sample });
+        },
         onBattery: (reading) => publishBattery(reading),
         onBench: (next) => publishBench(next),
         onLog: (line) => pushLog(line),
-        onEvent: (message) => broadcast({ type: "event", message }),
+        onEvent: (message) => {
+          session.recordEvent(message);
+          broadcast({ type: "event", message });
+        },
       },
     );
     wifiLink.start().catch((err: Error) => {

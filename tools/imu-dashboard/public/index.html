@@ -239,6 +239,20 @@
           </div>
         </section>
 
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Logs</h2>
+            <span id="captureState" class="state">Recording</span>
+          </div>
+          <p class="hint">The dashboard keeps the full session on this machine: IMU samples, motors, commands, and every serial/WiFi line. Export CSV for plots, JSONL for the complete record.</p>
+          <p id="captureMeta" class="events">waiting for session…</p>
+          <div class="row">
+            <a id="btnExportCsv" class="btn" href="/export.csv" download>export csv</a>
+            <a id="btnExportJsonl" class="btn" href="/export.jsonl" download>export jsonl</a>
+            <button id="btnClearLog" type="button">clear</button>
+          </div>
+        </section>
+
         <section class="panel serial-panel">
           <h2>Serial</h2>
           <div id="serialLog" class="serial-log" role="log" aria-live="off" tabindex="0"></div>

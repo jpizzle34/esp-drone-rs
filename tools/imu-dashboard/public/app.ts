@@ -55,7 +55,16 @@ type InMessage =
   | { type: "event"; message: string }
   | { type: "log"; lines: LogLine[]; reset?: boolean }
   | BenchMsg
-  | BatteryMsg;
+  | BatteryMsg
+  | {
+      type: "capture";
+      samples: number;
+      lines: number;
+      commands: number;
+      events: number;
+      path: string;
+      startedIso: string;
+    };
 
 // Chart.js UMD attaches to window; ES modules need an explicit read.
 const Chart = (globalThis as unknown as { Chart: any }).Chart;
@@ -80,6 +89,9 @@ const attThrust = document.querySelector("#attThrust") as HTMLInputElement;
 const attRoll = document.querySelector("#attRoll") as HTMLInputElement;
 const attPitch = document.querySelector("#attPitch") as HTMLInputElement;
 const serialLog = document.querySelector("#serialLog") as HTMLElement;
+const captureMeta = document.querySelector("#captureMeta") as HTMLElement;
+const captureState = document.querySelector("#captureState") as HTMLElement;
+const btnClearLog = document.querySelector("#btnClearLog") as HTMLButtonElement;
 
 const btnOn = document.querySelector("#btnOn") as HTMLButtonElement;
 const btnOff = document.querySelector("#btnOff") as HTMLButtonElement;
@@ -279,6 +291,13 @@ function onSample(sample: ImuSample) {
   vYaw.textContent = `${sample.yaw.toFixed(1)}°`;
   vTemp.textContent = `${sample.temp.toFixed(1)}°C`;
   drone.setAttitude(sample.roll, sample.pitch, sample.yaw);
+}
+
+function onCapture(msg: Extract<InMessage, { type: "capture" }>) {
+  const file = msg.path.split(/[/\\]/).pop() ?? msg.path;
+  captureState.textContent = "Recording";
+  captureState.className = "state att";
+  captureMeta.textContent = `${msg.samples} samples · ${msg.lines} lines · ${msg.commands} cmds · ${file}`;
 }
 
 function onBattery(msg: BatteryMsg) {
@@ -517,7 +536,12 @@ function applyBench(msg: BenchMsg) {
   }
 }
 
-function send(payload: { type: "command"; cmd: string } | { type: "stick"; key: string }) {
+function send(
+  payload:
+    | { type: "command"; cmd: string }
+    | { type: "stick"; key: string }
+    | { type: "clear" },
+) {
   if (ws?.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify(payload));
     return;
@@ -608,6 +632,13 @@ btnAttAngles.addEventListener("click", () => {
   sendCommand(`att roll ${roll}`);
   sendCommand(`att pitch ${pitch}`);
 });
+btnClearLog.addEventListener("click", () => {
+  if (!window.confirm("Clear the recorded session? Export first if you still need this run.")) {
+    return;
+  }
+  send({ type: "clear" });
+});
+
 btnPidRead.addEventListener("click", () => sendCommand("pid"));
 btnPidDefaults.addEventListener("click", () => sendCommand("pid defaults"));
 btnPidApply.addEventListener("click", () => {
@@ -672,6 +703,8 @@ function connect() {
       applyBench(msg);
     } else if (msg.type === "battery") {
       onBattery(msg);
+    } else if (msg.type === "capture") {
+      onCapture(msg);
     }
   };
   ws.onclose = () => {

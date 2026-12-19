@@ -50,6 +50,9 @@ todos:
     - id: dash-battery
       content: "Show battery on the IMU dashboard and on its 3D airframe view. Firmware 1 Hz bat line is opt-in (bat on); dashboard sends bat on on connect. bat still answers on demand."
       status: completed
+    - id: dash-log-export
+      content: "Completed: IMU dashboard persists the live session on the host and exports CSV (time series) plus JSONL (full event log) for tuning debug."
+      status: completed
     - id: p3-usb-failsafe
       content: "Completed: SuperMini USB unplug cuts motors after the host has been seen (~500 ms latch, ~250 ms drop). Replug stays disarmed. Wokwi without SOF stays idle. Elegoo UART cannot see host SOF. Bench unplug retest still needed."
       status: completed
@@ -57,7 +60,7 @@ todos:
       content: "Completed: user confirmed all four motors can spin. Earlier two/three-prop logs were mixer clamp on a nose-up hold, not a dead M4. Remaining issue is PID overshoot/instability, tracked under mixer check and tethered hover."
       status: completed
     - id: p3-tether-hover
-      content: "Not started: tethered hover, then rate-then-angle tune. Phase 3 exit. Airframe AUW is 90 g. 2026-12-19: user reports all motors spin but the craft is unstable and may overshoot. Do mixer sign check first, then rate then angle, props-off until tethered. Do not fly untethered. Boot gains stay Crazyflie ESP32 defaults until that tune."
+      content: "Not started: tethered hover, then rate-then-angle tune. Phase 3 exit. Airframe AUW is 90 g. 2026-12-19: user reports all motors spin but the craft is unstable and may overshoot. Do mixer sign check first, then rate then angle, props-off until tethered. Do not fly untethered. Boot gains stay Crazyflie ESP32 defaults until that tune. 2026-12-19 estimate: first tether start near rate 180 300 2.0; hover likely 55–75% thrust. Estimate is not a hover."
       status: pending
     - id: p4-wifi-crtp
       content: "Completed (firmware + dashboard): Phase 4 — WiFi SoftAP (ESP-DRONE_<MAC>, 192.168.43.42, UDP 2390/2399), CRTP link/platform/mem/param/log/RPYT/stop, 500 ms + station-disconnect watchdog, core 0/1 split, dashboard --link wifi with explicit Disarm. Hardware/phone flight check still needed."
@@ -114,6 +117,8 @@ This file is the only task and decision log. Cursor rule `.cursor/rules/update-p
 
 Newest first. One or two lines. Date is when the decision was recorded.
 
+- 2026-12-19: IMU dashboard will persist the live session on the host and export CSV (time series) plus JSONL (full event log) so a tune can be reviewed offline. Recording includes IMU samples, motor duties, commands, PID lines, and serial/WiFi text — not only the 200-line on-screen log.
+- 2026-12-19: PID estimate only, no flash. 90 g AUW on 8520 / 75 mm likely hovers near 55–75% `att thrust`. Conservative first-tether set: angle roll/pitch `5.0 2.0 0`, rate roll/pitch `180 300 2.0`, yaw-rate `100 16.7 0`. Boot gains stay Crazyflie ESP32 defaults until a tethered hover. Bench 2–13% holds are below hover and 0-clamp, so they do not finalize gains.
 - 2026-12-19: User confirmed all four motors can spin. Mixer review: `mix_x` signs and SuperMini pins M1 IO5 FR, M2 IO8 BR, M3 IO9 BL, M4 IO4 FL match the log (nose-down raises front, nose-up raises rear, left-down raises left). Remaining instability is PID overshoot at Crazyflie ESP32 defaults, not mix mapping. No gain change and no flash this turn. Tune path: props-off mixer check, then rate, then angle, then tethered hover.
 - 2026-12-19: Above 25% retry: user saw 3 props spin. Serial held M4 (front-left, IO4) at 0 through 29–37% and at 1–2% at 43–44%, while M1/M2/M3 had duty. Brief 52% commanded M4=40. Mixer/pin map unchanged; M4 still needs a props-off spin check.
 - 2026-12-19: Pack-powered LiteWing thrust works (no BOD). Rest pitch ~+6 to +8°. At 2–16% thrust the mixer clamped front M1/M4 to 0 and drove rear M2/M3; 24% and 42% commanded all four. Two props firing is attitude correction on a nose-up held board, not a pin-map or mixer-sign bug. Firmware unchanged.
@@ -375,12 +380,14 @@ Positive roll drops the right side. Positive pitch raises the nose. Positive yaw
 
 2026-12-19 user report: all motors spin, craft is unstable and looks like it may overshoot. Latest holds at 6–10% thrust show pitch crossing through level (`-4.8°` → `+6.3°` → `-3.5°`) and a later 6–9% hold with pitch about `-4.9°..+3.7°`, motors repeatedly at 0. Held-craft logs also wind the I-term (rear duties stay high at 2% stick). Boot gains are still Crazyflie ESP32 defaults: angle roll/pitch `5.9 2.9 0`, yaw `6 1 0.35`, rate roll/pitch `250 500 2.5`, yaw-rate `120 16.7 0`. No default-gain change this turn — the overshoot holds were well below hover, with 0-clamps, so a flash is not justified yet.
 
+2026-12-19 gain estimate (recommendation only, firmware unchanged): 90 g needs about 22.5 g per motor. Typical 8520 + 75 mm is ~35–55 g max, so hover is likely **55–75%** `att thrust`. Crazyflie 2.x is ~29 g with similar ~92 mm span; this craft is ~3× mass with slower 75 mm props and a 250 Hz loop (C reference is 500 Hz). Conservative first-tether `pid` set, applied at runtime after the mixer check: roll/pitch `5.0 2.0 0`, yaw `6 1 0.35`, roll-rate/pitch-rate `180 300 2.0`, yaw-rate `100 16.7 0`. If the tethered hover is sluggish and not oscillating, raise rate toward `220 400 2.5`. Bench-held overshoot at 2–13% cannot finalize gains.
+
 Safe tune path, props stay off until the tethered hover:
 
 1. Props-off mixer sign check: `arm`, `att on`, `att thrust 15`, hold level, tilt, low side speeds up.
-2. If a later tethered hover oscillates, lower **rate** roll/pitch first (start near `pid roll-rate 180 350 2.5` and the same on `pitch-rate`). Do not raise gains. Revert with `pid defaults`.
+2. On the tether, start from the conservative set above (`pid roll-rate 180 300 2.0` and the same on `pitch-rate`). If it oscillates, lower **rate** roll/pitch further. Do not raise gains on the first hover. Revert with `pid defaults`.
 3. Then angle P, still conservative.
-4. Tethered hover only. USB unplug must cut the motors. No untethered flight.
+4. Tethered hover only. USB unplug must cut the motors. No untethered flight. Measure hover `att thrust` on that tether.
 
 Hold roughly level in angle mode, manual thrust for altitude, disarm still instant, then rate-then-angle tune. USB unplug must cut the motors.
 
@@ -458,6 +465,12 @@ Circuit, not yet built: **10 kΩ** from LiPo+ to D34, **10 kΩ** from D34 to GND
 **Status:** completed (2026-11-19).
 
 Show pack voltage on the IMU dashboard (`[tools/imu-dashboard](tools/imu-dashboard)`) and on the 3D airframe view there. Firmware keeps the 1 Hz `bat 3.92V ok` line off until `bat on`; the dashboard sends that on connect. `bat` still answers on demand.
+
+### Dashboard session export
+
+**Status:** completed (2026-12-19).
+
+The IMU dashboard records the full host session from startup: IMU samples, battery, motor/bench state, dashboard commands, and every serial/WiFi line. Files land in `tools/imu-dashboard/logs/session-YYYYMMDD-HHMMSS.jsonl`. The Logs panel exports CSV (time series with last-known motors, thrust/setpoints, battery, and PID) or JSONL (full event record). The on-screen serial pane still keeps only the last 200 non-telemetry lines.
 
 ---
 
