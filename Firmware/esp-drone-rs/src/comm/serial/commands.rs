@@ -8,7 +8,7 @@ use crate::board::{ActiveBoard, BoardProfile};
 use crate::drivers::motors::Motor;
 use crate::drivers::power::BatteryService;
 use crate::flight::AttitudeService;
-use crate::safety::{DisarmReason, MotorGate};
+use crate::safety::{DisarmReason, MotorGate, UsbLink};
 use crate::sensors::{ImuService, DEFAULT_STREAM_HZ};
 
 /// Longest allowed `motor pulse` duration (ms).
@@ -62,6 +62,7 @@ pub fn handle_line(
     imu: Option<&ImuService>,
     attitude: &AttitudeService,
     battery: &BatteryService,
+    usb: &UsbLink,
 ) -> CommandAction {
     let line = line.trim();
     if line.is_empty() {
@@ -71,7 +72,7 @@ pub fn handle_line(
     let parts: Vec<&str> = line.split_whitespace().collect();
     let (result, action) = match parts.as_slice() {
         ["help"] | ["?"] => (Ok(HELP.to_string()), CommandAction::None),
-        ["arm"] => (cmd_arm(gate, battery), CommandAction::None),
+        ["arm"] => (cmd_arm(gate, battery, usb), CommandAction::None),
         ["disarm"] => (
             cmd_disarm(gate, attitude, DisarmReason::Command),
             CommandAction::None,
@@ -162,7 +163,12 @@ pub fn handle_line(
     action
 }
 
-fn cmd_arm(gate: &Arc<MotorGate>, battery: &BatteryService) -> Result<String, String> {
+fn cmd_arm(
+    gate: &Arc<MotorGate>,
+    battery: &BatteryService,
+    usb: &UsbLink,
+) -> Result<String, String> {
+    usb.blocks_arm()?;
     battery.blocks_arm()?;
     gate.arm(ActiveBoard::motor_table())?;
     Ok("OK armed — motor output enabled".to_string())

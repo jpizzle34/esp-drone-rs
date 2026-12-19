@@ -78,17 +78,27 @@ impl<'d> Mpu6050<'d> {
         Ok(())
     }
 
-    /// Clear a wedged controller and re-run the chip init.
+    /// Drop a wedged I2C transaction. Fast enough to run on the 250 Hz sample loop.
     ///
-    /// A fast move can NACK or clock-stretch the bus, or the MPU can come back
-    /// from a glitch streaming zeros. Later reads then fail forever unless the
-    /// FIFOs and the sensor are reset.
-    pub fn recover(&mut self) -> anyhow::Result<()> {
+    /// A NACK or clock-stretch can leave the controller FIFOs stuck. Clearing
+    /// them lets the next read retry without sleeping through a chip reset.
+    pub fn clear_bus(&mut self) {
         unsafe {
             let port = self.i2c.port();
             let _ = esp_idf_hal::sys::i2c_reset_tx_fifo(port);
             let _ = esp_idf_hal::sys::i2c_reset_rx_fifo(port);
         }
+    }
+
+    /// Clear a wedged controller and re-run the chip init.
+    ///
+    /// A fast move can NACK or clock-stretch the bus, or the MPU can come back
+    /// from a glitch streaming zeros. Later reads then fail forever unless the
+    /// FIFOs and the sensor are reset. This path sleeps for a few hundred
+    /// milliseconds, so the sample task only calls it after a long fault —
+    /// attitude mode has already cut motors if samples stayed stale.
+    pub fn recover(&mut self) -> anyhow::Result<()> {
+        self.clear_bus();
         // `init` checks WHO_AM_I before it resets the chip. Pulse the reset
         // first so a sensor that is NACKing still gets the wake-up write
         // once the controller FIFOs are clear.

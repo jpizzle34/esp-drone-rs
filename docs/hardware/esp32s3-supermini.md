@@ -1,7 +1,7 @@
 # ESP32-S3 Type-C SuperMini
 
 **Default board.** Cargo feature `board-esp32s3-supermini` (crate default), target `xtensa-esp32s3-espidf`, `MCU=esp32s3` in [`.cargo/config.toml`](../../Firmware/esp-drone-rs/.cargo/config.toml).
-Console and flash are the USB-C port (USB Serial/JTAG on GPIO 19 and 20).
+Console and flash are the USB-C port (USB Serial/JTAG on GPIO 19 and 20). Unplugging that cable after the host has been seen cuts the motors — see [serial-commands.md](./serial-commands.md).
 
 ## Pin map
 

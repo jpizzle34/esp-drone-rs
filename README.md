@@ -34,7 +34,7 @@ Co-Create_ESP-FLY/          ← clone the repo here (any folder name is fine)
 │   │   │   ├── estimation/ ← Mahony attitude (gyro + accel)
 │   │   │   ├── flight/     ← attitude PID, X mixer, 250 Hz stabilizer
 │   │   │   ├── comm/       ← serial REPL + joystick mode (active)
-│   │   │   └── safety/     ← arming gate, MotorGate (active)
+│   │   │   └── safety/     ← arming gate, MotorGate, USB failsafe (active)
 │   │   ├── .cargo/config.toml
 │   │   ├── rust-toolchain.toml
 │   │   ├── Cargo.toml
@@ -259,7 +259,7 @@ If the MPU-6050 is not connected, motor commands still work when armed; `imu` re
 
 For **LED-only** GPIO checks or longer bench sequences, see [docs/hardware/motor-led-flash-test.md](docs/hardware/motor-led-flash-test.md).
 
-**Safety:** motors are **disarmed at boot** — type `arm` before spin tests; `disarm` or `stop` kills PWM immediately. Hold the frame down on hardware.
+**Safety:** motors are **disarmed at boot** — type `arm` before spin tests; `disarm` or `stop` kills PWM immediately. On the SuperMini, unplugging USB-C after the host has been seen also cuts the motors. Hold the frame down on hardware.
 
 Press **Ctrl+C** to exit the monitor. Press **RST** on the board to reboot into the idle REPL (motors off).
 
@@ -345,7 +345,7 @@ More Wokwi-specific issues: [docs/hardware/wokwi-simulation.md](docs/hardware/wo
 | [`estimation/`](Firmware/esp-drone-rs/src/estimation/) | Active | Mahony attitude (gyro + accel) |
 | [`flight/`](Firmware/esp-drone-rs/src/flight/) | Active | Attitude PID, X-quad mixer, 250 Hz stabilizer (`att on`) |
 | [`comm/serial`](Firmware/esp-drone-rs/src/comm/serial.rs) | Active | UART REPL — motor duty, `joy on` stick, IMU stream, attitude setpoints |
-| [`safety/`](Firmware/esp-drone-rs/src/safety/) | Active | [`MotorGate`](Firmware/esp-drone-rs/src/safety/motor_gate.rs) arming — disarmed by default |
+| [`safety/`](Firmware/esp-drone-rs/src/safety/) | Active | [`MotorGate`](Firmware/esp-drone-rs/src/safety/motor_gate.rs) arming — disarmed by default; SuperMini USB unplug cuts motors |
 
 Pin maps: [`esp32s3_supermini.rs`](Firmware/esp-drone-rs/src/board/esp32s3_supermini.rs) (default), [`elegoo_esp32_wroom32.rs`](Firmware/esp-drone-rs/src/board/elegoo_esp32_wroom32.rs) (alternate), [`esplane_v1.rs`](Firmware/esp-drone-rs/src/board/esplane_v1.rs) (planned production PCB). Module tree is documented in [`drivers/mod.rs`](Firmware/esp-drone-rs/src/drivers/mod.rs).
 

@@ -2,7 +2,7 @@
 
 Pinout and wiring for the Rust firmware (`Firmware/esp-drone-rs/`).
 
-**Default boot behaviour:** **disarmed** serial REPL (`arm` / `disarm`, `motor`, `joy on` when armed, `imu on/off`, `bat` / optional `bat on`). See [serial-commands.md](./serial-commands.md).
+**Default boot behaviour:** **disarmed** serial REPL (`arm` / `disarm`, `motor`, `joy on` when armed, `imu on/off`, `bat` / optional `bat on`). On the SuperMini, unplugging USB-C after the host has been seen cuts the motors. See [serial-commands.md](./serial-commands.md).
 
 | Document | Description |
 |----------|-------------|
@@ -39,7 +39,7 @@ src/
 ├── estimation/       Mahony attitude [active]
 ├── flight/           attitude PID, X mixer, 250 Hz stabilizer [active]
 ├── comm/             serial REPL + joystick [active]
-└── safety/           MotorGate arming [active]
+└── safety/           MotorGate arming + SuperMini USB failsafe [active]
 ```
 
 **Board pin maps**

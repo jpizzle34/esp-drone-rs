@@ -29,6 +29,9 @@ todos:
     - id: p3-mixer-check
       content: "Not started: props-off mixer sign check — arm, att on, att thrust 15, low side speeds up. No flight required."
       status: pending
+    - id: p3-att-imu-recover
+      content: "In progress: att thrust was cutting motors because IMU recover() slept ~300 ms, past the 100 ms stale-sample disarm. Short I2C faults now only clear the FIFOs. Hardware retest still needed — SuperMini was unplugged."
+      status: in_progress
     - id: board-layout-seam
       content: "Completed: shared LEDC motor wiring, chip-selected battery ADC calibration, and sdkconfig.defaults.<mcu>. Cargo target plus MCU selects the image. SuperMini is the default. A new same-chip layout is a BoardProfile. No runtime board switch."
       status: completed
@@ -36,13 +39,19 @@ todos:
       content: "Completed: ESP32-S3 SuperMini is the default image (xtensa-esp32s3-espidf). Pins: motors M1–M4 IO5/IO8/IO9/IO4, IMU IO11/IO12, battery IO10, LED IO13. USB-C console. Board booted 2026-12-19: IMU ready, serial REPL answered. Elegoo profile stays in the tree. Separate from ESP-FLY S3. Does not replace the props-off mixer check."
       status: completed
     - id: frame-measure-prop
-      content: "Not started: measure the real prop diameter before printing. 55 mm is unverified."
-      status: pending
+      content: "Completed: prop diameter measured 75 mm. Firmware has no prop-size input. 55 mm on the frame page was the old assumption."
+      status: completed
     - id: frame-print
-      content: "Not started: print the 90 mm frame. Do this after the prop diameter is measured."
+      content: "Not started: do not print the 90 mm frame for 75 mm props. Opposite shafts are 90 mm, so adjacent shafts are ~64 mm and the discs overlap. Resize the frame first."
+      status: pending
+    - id: frame-resize-75mm
+      content: "Not started: resize the frame for 75 mm props. Adjacent shafts need more than 75 mm plus clearance; 90 mm opposite-shaft spacing is too small."
       status: pending
     - id: dash-battery
       content: "Show battery on the IMU dashboard and on its 3D airframe view. Firmware 1 Hz bat line is opt-in (bat on); dashboard sends bat on on connect. bat still answers on demand."
+      status: completed
+    - id: p3-usb-failsafe
+      content: "Completed: SuperMini USB unplug cuts motors after the host has been seen (~500 ms latch, ~250 ms drop). Replug stays disarmed. Wokwi without SOF stays idle. Elegoo UART cannot see host SOF. Bench unplug retest still needed."
       status: completed
     - id: p3-tether-hover
       content: "Not started: tethered hover, then rate-then-angle tune. Phase 3 exit. Needs the airframe. Not being worked while the drone is not in hand."
@@ -99,6 +108,9 @@ This file is the only task and decision log. Cursor rule `.cursor/rules/update-p
 
 Newest first. One or two lines. Date is when the decision was recorded.
 
+- 2026-12-19: Tethered-hover failsafe: SuperMini USB Serial/JTAG host drop disarms and cuts motors. Guard latches only after ~500 ms of SOF, then cuts after ~250 ms gone. Wokwi without SOF stays idle. Elegoo CP2102 cannot see USB host frames.
+- 2026-12-19: Props measured 75 mm. Firmware mixer, PID, and `att thrust` stay duty-percent; there is no prop-diameter constant. The 90 mm opposite-shaft frame cannot take 75 mm props (adjacent shafts ~64 mm). Do not print that frame until it is resized.
+- 2026-12-19: Short IMU I2C faults only clear the bus FIFOs. Full MPU re-init waits until ~200 bad reads, because that re-init sleeps ~300 ms and the stabilizer disarms attitude mode after 100 ms without a sample.
 - 2026-12-19: Positive yaw is nose right. Firmware negates MPU-6050 gyro Z before bias, Mahony, the IMU stream, and the yaw rate loop. Roll and pitch stay on the chip axes.
 - 2026-12-19: IMU dashboard default serial port is the first of `/dev/ttyACM0` (SuperMini) then `/dev/ttyUSB0` (Elegoo). `--port` still overrides.
 - 2026-12-19: SuperMini physical boot confirmed over USB Serial/JTAG (`/dev/ttyACM0` after usbipd attach). IMU WHO_AM_I=0x68, gyro calibrated, serial REPL answered `imu`. Props-off mixer check and pack divider remain open.
@@ -149,8 +161,9 @@ flowchart LR
 ### Airframe
 
 - **Design page** — **completed** (2026-11-19). `[docs/hardware/frame-90mm.html](docs/hardware/frame-90mm.html)`: 90 mm shaft-to-shaft, interactive 3D viewer. **55 mm props are an assumption, not a measurement.**
-- **Measure the real prop diameter** — **not started.** Do this before printing.
-- **Print the frame** — **not started.**
+- **Measure the real prop diameter** — **completed** (2026-12-19). Props are **75 mm**.
+- **Resize the frame for 75 mm props** — **not started.** Opposite shafts 90 mm means adjacent shafts ~64 mm; 75 mm discs overlap.
+- **Print the frame** — **not started.** Do not print the 90 mm design for these props.
 
 ---
 
@@ -296,17 +309,27 @@ espflash flash --monitor target/xtensa-esp32-espidf/debug/drone
 
 C reference, for the port: `[sensfusion6.c](Firmware/esp-drone/components/core/crazyflie/modules/src/sensfusion6.c)`, `[controller_pid.c](Firmware/esp-drone/components/core/crazyflie/modules/src/controller_pid.c)`, `[pid.c](Firmware/esp-drone/components/core/crazyflie/modules/src/pid.c)`, `[power_distribution_stock.c](Firmware/esp-drone/components/core/crazyflie/modules/src/power_distribution_stock.c)`, `[stabilizer.c](Firmware/esp-drone/components/core/crazyflie/modules/src/stabilizer.c)`.
 
+### Attitude thrust cut on IMU recover
+
+**Status:** in progress. Firmware change is in the tree. Hardware retest is blocked while the SuperMini is unplugged.
+
+`att on` then `att thrust 50` spun the motors briefly, then cut them, and the dashboard stream showed an error. The sample task used to re-init the MPU after 8 bad reads; that init sleeps about 300 ms, and attitude mode disarms when the last sample is older than 100 ms. Short faults now only clear the I2C FIFOs. Task stacks for the IMU and stabilizer are 16 KiB.
+
 ### Props-off mixer sign check
 
 **Status:** not started. No flight. Do this beside the D34 divider wiring below.
 
 `arm`, then `att on`, then `att thrust 15`. Tilt the board and watch the low side speed up. Props stay off. Same check as `[docs/hardware/serial-commands.md](docs/hardware/serial-commands.md)`.
 
+### USB failsafe
+
+**Status:** completed (2026-12-19). SuperMini USB Serial/JTAG host drop disarms and cuts motors. The guard latches after about 500 ms of host frames, then cuts after about 250 ms without them. Replug stays disarmed. Wokwi without SOF stays idle so simulator `arm` still works. Elegoo CP2102 UART cannot see USB host frames. Bench unplug retest is still open.
+
 ### Tethered hover and tune
 
 **Status:** not started. Needs the airframe. Not being worked while the drone is not in hand.
 
-Hold roughly level in angle mode, manual thrust for altitude, disarm still instant, then rate-then-angle tune.
+Hold roughly level in angle mode, manual thrust for altitude, disarm still instant, then rate-then-angle tune. USB unplug must cut the motors.
 
 **Exit criteria:** the mixer sign check, then tethered hover. Firmware in the tree is not enough.
 
@@ -402,7 +425,7 @@ On 2026-12-19 the board booted the Rust firmware over USB-C: MPU-6050 init OK, g
 - Xtensa DSP library port (~14k LOC) — use Rust math instead
 - WiFi before Phase 4
 - Kalman / position hold before the MVP has hovered
-- Treating the frame page as a printed frame, or 55 mm as a measured prop
+- Treating the frame page as a printed frame. Props are 75 mm; the 90 mm page is not a printable fit for them.
 
 ---
 

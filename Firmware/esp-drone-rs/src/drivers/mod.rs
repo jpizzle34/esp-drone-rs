@@ -12,7 +12,7 @@
 //!   estimation/     — Mahony attitude [active]
 //!   flight/         — attitude PID, X mixer, 250 Hz stabilizer [active]
 //!   comm/           — serial bench REPL [active]; CRTP / WiFi [stub]
-//!   safety/         — arming gate, failsafe
+//!   safety/         — arming gate, USB host failsafe
 //! ```
 
 pub mod imu;

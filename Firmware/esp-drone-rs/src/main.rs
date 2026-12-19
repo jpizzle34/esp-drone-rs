@@ -15,7 +15,7 @@ use esp_idf_svc::nvs::EspDefaultNvsPartition;
 
 use board::{ActiveBoard, BoardProfile, PeripheralPins};
 use drivers::motors::MotorWiring;
-use safety::MotorGate;
+use safety::{spawn_usb_link, MotorGate};
 
 fn main() -> anyhow::Result<()> {
     esp_idf_svc::sys::link_patches();
@@ -61,7 +61,15 @@ fn main() -> anyhow::Result<()> {
         }
     })?;
     let _stabilizer = flight::spawn(gate.clone(), imu.clone(), attitude.clone())?;
-    let _serial_task = comm::spawn_serial(gate, imu, attitude, battery)?;
+    let (usb, _usb_task) = spawn_usb_link(gate.clone(), {
+        let attitude = attitude.clone();
+        move || {
+            let on = attitude.is_enabled();
+            attitude.disable();
+            on
+        }
+    })?;
+    let _serial_task = comm::spawn_serial(gate, imu, attitude, battery, usb)?;
 
     for _ in 0..2 {
         status_led.set_high()?;

@@ -11,7 +11,7 @@ Used by:
 
 ## Boot behaviour
 
-After reset the firmware boots **disarmed** — motors stay off until `arm`. Boot sequence:
+After reset the firmware boots **disarmed** — motors stay off until `arm`. On the SuperMini, once USB has been seen for about half a second, unplugging the cable cuts the motors. Boot sequence:
 
 1. Pin map log
 2. Status LED — one short blink (**IO13** on SuperMini; **D27** on Elegoo)
@@ -19,7 +19,7 @@ After reset the firmware boots **disarmed** — motors stay off until `arm`. Boo
 4. Serial REPL starts (`Serial command task ready — disarmed; type 'help'`)
 5. Status LED — two quick blinks, then 500 ms heartbeat
 
-The IMU samples at **250 Hz** in the background (Mahony roll/pitch/yaw). Positive yaw is nose right: gyro Z is negated from the MPU-6050 chip sign so the stream, fusion, and stabilizer share that convention. Lines **do not print** until `imu on`. Gyro bias is averaged at boot — leave the board still for about a second after reset. Yaw has no magnetometer and will drift. `imu cal` repeats the bias average and re-aligns roll/pitch to gravity. Bad I2C / all-zero samples are rejected: fusion and the last good attitude are held until the sensor recovers.
+The IMU samples at **250 Hz** in the background (Mahony roll/pitch/yaw). Positive yaw is nose right: gyro Z is negated from the MPU-6050 chip sign so the stream, fusion, and stabilizer share that convention. Lines **do not print** until `imu on`. Gyro bias is averaged at boot — leave the board still for about a second after reset. Yaw has no magnetometer and will drift. `imu cal` repeats the bias average and re-aligns roll/pitch to gravity. Bad I2C / all-zero samples are rejected: fusion and the last good attitude are held until the sensor recovers. A short glitch only clears the I2C FIFOs; a full MPU re-init waits until the fault has lasted long enough that attitude mode has already cut the motors.
 
 ## Arming gate (Phase 2)
 
@@ -32,6 +32,7 @@ The IMU samples at **250 Hz** in the background (Mahony roll/pitch/yaw). Positiv
 - **`arm`** — runs a short **M1 → M4 chirp** (~30% PWM, 150 ms per motor), then enables output
 - **`disarm`** / **`stop`** — instant all-off and return to disarmed
 - Joystick **Q** — quit joystick and **disarm**
+- SuperMini USB unplug — after the host has been seen, motors cut in about **250 ms** and the board stays disarmed. `arm` is refused while the cable is out (`ERR USB disconnected`)
 
 ## Command mode
 
@@ -88,6 +89,14 @@ The guard stays off until the reading is stable inside the 1S window for about a
 
 `imu cal` and attitude mode are unchanged. A battery cut also leaves attitude mode, same as `disarm`.
 
+## USB failsafe (tethered hover)
+
+Tethered hover is serial over the SuperMini USB-C port. The firmware watches USB Serial/JTAG start-of-frame packets from the host. After those packets have been present for about **500 ms**, a drop that lasts about **250 ms** disarms and stops every motor. Attitude mode is left as well. After a replug the board stays disarmed; type `arm` again.
+
+The cut follows the USB cable. The host keeps sending frames while the cable is plugged in, including when the serial monitor is closed. Unplug the cable to trip the cut.
+
+Wokwi may never emit those USB frames. The guard then stays idle, so simulator `arm` still works. The Elegoo image uses a CP2102 UART, which has no USB host-frame detect, so that board has no USB-unplug cut.
+
 ## Attitude mode (`att on`)
 
 Closed-loop angle mode. The 250 Hz stabilizer reads Mahony attitude (same axes as the IMU stream; positive yaw is nose right) and mixes corrections onto the POC X layout: **M1** front-right, **M2** back-right, **M3** back-left, **M4** front-left.
@@ -96,7 +105,7 @@ Closed-loop angle mode. The 250 Hz stabilizer reads Mahony attitude (same axes a
 - Motors stay at 0 until **`att thrust`**. Thrust is collective percent; roll, pitch, and yaw are added around it.
 - **`att off`** stops the motors and leaves the board armed. **`disarm`** / **`stop`** leave attitude mode as well.
 - While attitude mode is on, `motor` and `joy on` are rejected — the stabilizer owns the PWM.
-- If the IMU sample is missing or older than about **100 ms**, the firmware disarms and prints `OK disarmed — IMU sample lost, attitude mode off`. `imu cal` pauses sampling for about a second, so it also trips that disarm.
+- If the IMU sample is missing or older than about **100 ms**, the firmware disarms and prints `OK disarmed — IMU sample lost, attitude mode off`. `imu cal` pauses sampling for about a second, so it also trips that disarm. A brief I2C glitch clears the bus and keeps attitude mode running if a fresh sample arrives inside that window.
 - About 10 times a second, while attitude mode is on:
 
 ```text
@@ -176,6 +185,7 @@ thr 30% pitch +10 roll -5 | M1=35 M2=35 M3=25 M4=15
 |------|------|
 | [`safety/motor_gate.rs`](../../Firmware/esp-drone-rs/src/safety/motor_gate.rs) | Arming gate — all PWM paths |
 | [`safety/arming.rs`](../../Firmware/esp-drone-rs/src/safety/arming.rs) | Armed / disarmed state |
+| [`safety/usb_link.rs`](../../Firmware/esp-drone-rs/src/safety/usb_link.rs) | SuperMini USB host drop — disarm and cut motors |
 | [`comm/serial.rs`](../../Firmware/esp-drone-rs/src/comm/serial.rs) | Input loop, command vs joystick modes |
 | [`comm/serial/commands.rs`](../../Firmware/esp-drone-rs/src/comm/serial/commands.rs) | Text command parser |
 | [`comm/serial/joystick.rs`](../../Firmware/esp-drone-rs/src/comm/serial/joystick.rs) | E/C + WASD stick and X-quad mixer |

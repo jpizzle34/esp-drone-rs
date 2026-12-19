@@ -20,7 +20,7 @@ use joystick::{FlightStick, KeyResult};
 
 use crate::drivers::power::BatteryService;
 use crate::flight::AttitudeService;
-use crate::safety::MotorGate;
+use crate::safety::{MotorGate, UsbLink};
 use crate::sensors::ImuService;
 
 /// Poll interval when stdin has no data (ms).
@@ -37,6 +37,7 @@ pub fn spawn(
     imu: Option<ImuService>,
     attitude: AttitudeService,
     battery: BatteryService,
+    usb: UsbLink,
 ) -> anyhow::Result<JoinHandle<()>> {
     thread::Builder::new()
         .name("serial_cmd".into())
@@ -65,6 +66,7 @@ pub fn spawn(
                                     imu.as_ref(),
                                     &attitude,
                                     &battery,
+                                    &usb,
                                 ) {
                                     CommandAction::EnterJoystick => {
                                         mode = InputMode::Joystick(FlightStick::new());

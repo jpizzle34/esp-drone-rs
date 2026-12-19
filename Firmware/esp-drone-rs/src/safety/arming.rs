@@ -12,6 +12,8 @@ pub enum DisarmReason {
     AttitudeFault,
     /// Pack voltage fell through the critical threshold, or the divider reading dropped out.
     Battery,
+    /// USB host disappeared after the SuperMini Serial/JTAG link had been seen.
+    UsbLost,
 }
 
 pub struct Arming {

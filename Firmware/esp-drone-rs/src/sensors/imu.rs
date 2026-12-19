@@ -197,7 +197,7 @@ fn spawn_sample_task(
 ) -> anyhow::Result<JoinHandle<()>> {
     thread::Builder::new()
         .name("imu_sample".into())
-        .stack_size(8192)
+        .stack_size(16384)
         .spawn(move || {
             let mut mpu = mpu;
             let mut fusion = fusion;
@@ -290,24 +290,37 @@ fn spawn_sample_task(
                             log::error!(
                                 "IMU fault ({read_failures}) — holding last attitude: {err:#}"
                             );
+                            // Full MPU re-init sleeps ~300 ms. The stabilizer
+                            // cuts motors if a sample is older than 100 ms, so
+                            // a short glitch only clears the I2C FIFOs and retries.
+                            let reinit = read_failures >= BUS_WIRING_HINT_AFTER;
                             if service.stream_enabled.load(Ordering::Relaxed) {
-                                if read_failures >= BUS_WIRING_HINT_AFTER {
+                                if reinit {
                                     println!(
                                         "IMU fault ({read_failures}) — holding last attitude (check SDA/SCL/3V3/GND)"
                                     );
                                 } else {
                                     println!(
-                                        "IMU fault ({read_failures}) — holding last attitude, resetting sensor"
+                                        "IMU fault ({read_failures}) — holding last attitude, clearing I2C bus"
                                     );
                                 }
                             }
-                            match mpu.recover() {
-                                Ok(()) => {
-                                    log::warn!("IMU sensor reset after {read_failures} bad reads")
+                            if reinit {
+                                match mpu.recover() {
+                                    Ok(()) => {
+                                        log::warn!(
+                                            "IMU sensor reset after {read_failures} bad reads"
+                                        )
+                                    }
+                                    Err(reset_err) => {
+                                        log::error!("IMU sensor reset failed: {reset_err:#}")
+                                    }
                                 }
-                                Err(reset_err) => {
-                                    log::error!("IMU sensor reset failed: {reset_err:#}")
-                                }
+                            } else {
+                                mpu.clear_bus();
+                                log::warn!(
+                                    "IMU I2C FIFOs cleared after {read_failures} bad reads"
+                                );
                             }
                             last = Instant::now();
                         }

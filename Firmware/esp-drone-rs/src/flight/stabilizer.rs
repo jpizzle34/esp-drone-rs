@@ -323,7 +323,7 @@ pub fn spawn(
 ) -> anyhow::Result<JoinHandle<()>> {
     thread::Builder::new()
         .name("stabilizer".into())
-        .stack_size(8192)
+        .stack_size(16384)
         .spawn(move || {
             let Some(imu) = imu else {
                 log::info!("stabilizer idle — no IMU");
