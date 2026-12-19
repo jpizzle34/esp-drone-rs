@@ -30,7 +30,7 @@ todos:
       content: "Not started: props-off mixer sign check — arm, att on, att thrust 15, low side speeds up. No flight required."
       status: pending
     - id: p3-att-imu-recover
-      content: "In progress: att thrust was cutting motors because IMU recover() slept ~300 ms, past the 100 ms stale-sample disarm. Short I2C faults now only clear the FIFOs. Hardware retest still needed — SuperMini was unplugged."
+      content: "In progress: att thrust was cutting motors because IMU recover() slept ~300 ms, past the 100 ms stale-sample disarm. Short I2C faults now only clear the FIFOs. Hardware retest still needed — a new SuperMini (USB serial D4:05:92:40:E1:A4, COM6) appeared 2026-12-19, then USB dropped during usbipd attach before flash."
       status: in_progress
     - id: board-layout-seam
       content: "Completed: shared LEDC motor wiring, chip-selected battery ADC calibration, and sdkconfig.defaults.<mcu>. Cargo target plus MCU selects the image. SuperMini is the default. A new same-chip layout is a BoardProfile. No runtime board switch."
@@ -59,6 +59,9 @@ todos:
     - id: p4-wifi-crtp
       content: "Completed (firmware + dashboard): Phase 4 — WiFi SoftAP (ESP-DRONE_<MAC>, 192.168.43.42, UDP 2390/2399), CRTP link/platform/mem/param/log/RPYT/stop, 500 ms + station-disconnect watchdog, core 0/1 split, dashboard --link wifi with explicit Disarm. Hardware/phone flight check still needed."
       status: completed
+    - id: p4-wifi-thrust-dead
+      content: "In progress: WiFi thrust chirps (radio arm) then ignores further input. Arm chirp blocked the CRTP task ~1 s; attitude then started on a possibly stale IMU sample and the 100 ms watchdog cut motors, re-locking thrust."
+      status: in_progress
     - id: p5-autoland
       content: "Not started: auto-land thresholds beyond the existing low-pack cut"
       status: pending
@@ -108,6 +111,7 @@ This file is the only task and decision log. Cursor rule `.cursor/rules/update-p
 
 Newest first. One or two lines. Date is when the decision was recorded.
 
+- 2026-12-19: Radio arm chirp runs off the CRTP task so commander packets and the 500 ms watchdog stay live. After attitude enable the stabilizer waits up to 300 ms for a fresh IMU sample before cutting. Serial `arm` still chirps on the REPL thread.
 - 2026-12-19: Radio watchdog disarms (`DisarmReason::LinkLost`) after 500 ms without commander packets or immediately on WiFi station disconnect / UDP peer loss; USB failsafe yields while a radio session is live (`RadioHold`). Explicit remote disarm uses CRTP Generic Commander Stop (`port 7 ch 0 [0]`) from dashboard `--link wifi` (stock phone app has no disarm button: thrust 0 stops motors, watchdog disarms on link loss).
 - 2026-12-19: Dual-core split: IMU sample task and 250 Hz stabilizer pinned to Core 1 (`FLIGHT_CORE`); WiFi/CRTP, serial REPL, USB failsafe, and battery monitor pinned to Core 0 (`RADIO_CORE`).
 - 2026-12-19: WiFi/CRTP (Phase 4) pulled forward with IMU dashboard `--link wifi` telemetry/PID/commander/Disarm in the same slice.
@@ -315,7 +319,7 @@ C reference, for the port: `[sensfusion6.c](Firmware/esp-drone/components/core/c
 
 ### Attitude thrust cut on IMU recover
 
-**Status:** in progress. Firmware change is in the tree. Hardware retest is blocked while the SuperMini is unplugged.
+**Status:** in progress. Firmware change is in the tree. Hardware retest is still open: a new SuperMini (USB serial `D4:05:92:40:E1:A4`, Windows COM6) was attached on 2026-12-19, then USB dropped during usbipd attach before the firmware could be flashed.
 
 `att on` then `att thrust 50` spun the motors briefly, then cut them, and the dashboard stream showed an error. The sample task used to re-init the MPU after 8 bad reads; that init sleeps about 300 ms, and attitude mode disarms when the last sample is older than 100 ms. Short faults now only clear the I2C FIFOs. Task stacks for the IMU and stabilizer are 16 KiB.
 
@@ -347,7 +351,7 @@ Hold roughly level in angle mode, manual thrust for altitude, disarm still insta
 
 ## Phase 4 — WiFi + CRTP (product control path)
 
-**Status:** completed (2026-12-19) in firmware and dashboard (`--link wifi`). Hardware/phone flight verification remains open.
+**Status:** completed (2026-12-19) in firmware and dashboard (`--link wifi`). Hardware/phone flight verification remains open. WiFi thrust-after-chirp hang is a firmware fix in progress pending hardware retest.
 
 **Goal:** Existing ESP-Drone mobile app works again.
 
@@ -355,7 +359,7 @@ Hold roughly level in angle mode, manual thrust for altitude, disarm still insta
 
 - WiFi AP: `ESP-DRONE` / `12345678`, UDP port **2390** (from `[wifi_esp32.c](Firmware/esp-drone/components/drivers/general/wifi/wifi_esp32.c)`) — landed as `ESP-DRONE_<MAC>` / `12345678`, IP `192.168.43.42`, UDP 2390 in / 2399 out
 - CRTP framing + RPYT commander (`[crtp.c](Firmware/esp-drone/components/core/crazyflie/modules/src/crtp.c)`, `[crtp_commander_rpyt.c](Firmware/esp-drone/components/core/crazyflie/modules/src/crtp_commander_rpyt.c)`) — plus Port 15 link, Port 13 protocol v4, Port 4 empty mem TOC, Port 2 param TOC V2 (PID + flightmode), Port 5 log TOC V2 + dynamic blocks, Port 7 Generic Commander Stop explicit disarm
-- WiFi on core 0, setpoints into the stabilizer. Stabilizer and IMU are now pinned to Core 1 (`FLIGHT_CORE`); WiFi/CRTP, serial, USB failsafe, and battery are pinned to Core 0 (`RADIO_CORE`).
+- WiFi on core 0, setpoints into the stabilizer. Stabilizer and IMU are now pinned to Core 1 (`FLIGHT_CORE`); WiFi/CRTP, serial, USB failsafe, and battery are pinned to Core 0 (`RADIO_CORE`). Radio arm chirp runs on a side thread so the CRTP task is not blocked for ~1 s.
 - Link-loss timeout disarms — 500 ms commander watchdog + immediate WiFi station disconnect / UDP peer loss disarm (`DisarmReason::LinkLost`), `RadioHold` coordinates with USB failsafe
 - Dashboard `--link wifi` (`tools/imu-dashboard`) shares the same UI for live telemetry, PID tuning over CRTP param, commander control, and a prominent explicit Disarm button
 
